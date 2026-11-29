@@ -547,7 +547,7 @@ async function ask(q) {
   if (typeof aiAllowed === 'function' && !aiAllowed()) { out.innerHTML = `${esc(local(q))}<span class="ai-lim">Réponse simple : tes questions de la semaine à l’assistant sont utilisées. <button class="link" data-act="aiPaywall">Passer à PRO</button></span>`; aiQuotaShow(); $('s-ia').scrollTop = 1e6; return; }
   asking = true;
   try {
-    const { data, error } = await sb.functions.invoke('assistant', { body: { question: q, history: turns.slice(-12) } });
+    const { data, error } = await sb.functions.invoke('assistant', { body: { question: q, history: turns.slice(-12), lang: typeof LANG !== 'undefined' ? LANG : 'fr' } });
     if (error) { let msg = 'L’assistant est indisponible, voici une réponse simple : ' + local(q); try { const j = await error.context.json(); if (j && j.error && error.context.status !== 502) msg = j.error; } catch (_) { } out.textContent = msg; }
     else if (!data || !data.answer || !String(data.answer).trim()) out.textContent = local(q);
     else { out.textContent = data.answer; turns.push({ role: 'user', content: q }, { role: 'assistant', content: data.answer }); if (typeof aiCount === 'function') aiCount(); }

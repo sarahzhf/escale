@@ -48,14 +48,14 @@ function legOf(a, b, cc) { const km = kmBetween(a, b), lv = pjOf(cc) / 100;
 
 /* ---------- recherche IA, gardée 30 jours ---------- */
 const AI_TTL = 30 * 864e5;
-const aiKey = (cc, city) => `escale:prix:${cc}:${norm(city || '')}`;
+const aiKey = (cc, city) => `escale:prix:${typeof LANG !== 'undefined' && LANG === 'en' ? 'en:' : ''}${cc}:${norm(city || '')}`;
 function aiCached(cc, city) { try { const o = JSON.parse(localStorage.getItem(aiKey(cc, city)) || 'null'); return o && Date.now() - o.at < AI_TTL ? o : null; } catch (_) { return null; } }
 /** Prix trouvés par la recherche IA pour une ville : { meals, activities, date }. null si indisponible. */
 async function aiPrices(cc, city) {
   const hit = aiCached(cc, city); if (hit) return hit;
   if (!(typeof SETTINGS !== 'undefined' && SETTINGS && SETTINGS.ai_enabled) || !navigator.onLine) return null;
   try {
-    const { data, error } = await sb.functions.invoke('prix', { body: { country: cc, city: String(city || '').slice(0, 60) } });
+    const { data, error } = await sb.functions.invoke('prix', { body: { country: cc, city: String(city || '').slice(0, 60), lang: typeof LANG !== 'undefined' ? LANG : 'fr' } });
     if (error || !data) return null;
     const acts = (Array.isArray(data.activities) ? data.activities : []).slice(0, 20).map(a => ({ n: String(a.name || '').slice(0, 80), p: Math.max(0, Math.round(+a.price || 0)), c: String(a.city || city || '').slice(0, 40), d: String(a.note || '').slice(0, 120) })).filter(a => a.n);
     const o = { meals: data.meals || null, activities: acts, date: data.date || new Date().toISOString().slice(0, 10), at: Date.now() };

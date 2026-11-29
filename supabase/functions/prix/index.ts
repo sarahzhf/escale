@@ -10,7 +10,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const TTL_DAYS = 30;
-const MODEL = Deno.env.get('PRIX_MODEL') || 'claude-haiku-4-5';
+const MODEL = Deno.env.get('PRIX_MODEL') || 'claude-haiku-5-5';
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json' } });
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
@@ -23,8 +23,9 @@ Deno.serve(async req => {
   const user = createClient(url, anon, { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } });
   const { data: u } = await user.auth.getUser(); if (!u?.user) return json({ error: 'Connexion requise' }, 401);
 
-  let body: { country?: string; city?: string } = {}; try { body = await req.json(); } catch { /* vide */ }
-  const cc = String(body.country || '').toUpperCase(), city = String(body.city || '').slice(0, 60).trim(), key = norm(city);
+  let body: { country?: string; city?: string; lang?: string } = {}; try { body = await req.json(); } catch { /* vide */ }
+  const en = body.lang === 'en';
+  const cc = String(body.country || '').toUpperCase(), city = String(body.city || '').slice(0, 60).trim(), key = ((en ? 'en:' : '') + norm(city)).slice(0, 60); // anglais : gardé à part
   if (!/^[A-Z]{2}$/.test(cc)) return json({ error: 'Pays invalide' }, 400);
 
   const db = createClient(url, service);
@@ -37,7 +38,7 @@ Deno.serve(async req => {
 Réponds UNIQUEMENT avec un objet JSON, sans texte autour, de cette forme :
 {"meals":{"street":number,"moyen":number,"bon":number},"activities":[{"name":string,"city":string,"price":number,"note":string}],"date":"AAAA-MM-JJ"}
 - meals : prix moyen d'UN repas par personne, en euros : street food ou marché, restaurant milieu de gamme, bon restaurant.
-- activities : 8 à 15 vrais lieux ou activités (musées, monuments, visites, excursions) avec leur tarif adulte officiel en euros (0 si gratuit), le nom en français, et une note très courte (par exemple « réservation conseillée »).
+- activities : 8 à 15 vrais lieux ou activités (musées, monuments, visites, excursions) avec leur tarif adulte officiel en euros (0 si gratuit), ${en ? 'le nom en anglais, et une note très courte en anglais (par exemple « booking recommended »)' : 'le nom en français, et une note très courte (par exemple « réservation conseillée »)'}.
 - date : la date du jour.
 Convertis les prix locaux en euros au taux actuel. Arrondis à l'euro.`;
   const r = await fetch('https://api.anthropic.com/v1/messages', {

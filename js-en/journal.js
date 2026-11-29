@@ -52,7 +52,7 @@ function stickerHTML(s, i, edit) {
   const inner = s.k === 'e' ? `<span class="se">${esc(s.v || '⭐')}</span>`
     : s.k === 'w' ? `<span class="stape" style="--c:${esc(s.c || '#F3C979')}"></span>`
     : s.k === 't' ? letterHTML(s)
-    : s.k === 'x' ? `${edit ? '<span class="sx-grip" aria-label="Move the text">⠿</span>' : ''}<div class="sx tf-${esc(s.f || 'carnet')}" style="--w:${+s.w || 38};color:${esc(s.c || '#20243A')}"${edit ? ' contenteditable="plaintext-only" spellcheck="true" data-ph="Write here…"' : ''}>${esc(s.v || '')}</div>`
+    : s.k === 'x' ? `${edit ? '<span class="sx-grip" aria-label="Move the text">⠿</span>' : ''}<div class="sx tf-${esc(s.f || 'carnet')}" style="--w:${+s.w || 38};color:${esc(s.c || '#20243A')}"${edit ? ` contenteditable="plaintext-only" spellcheck="true" data-ph="${esc(s.ph || 'Write here…')}"` : ''}>${esc(s.v || '')}</div>`
     : s.k === 'd' && window.STKI && STKI[s.v] ? `<span class="sd simg si-${esc(s.v.split('-')[0])}"><img src="icons/stickers/${esc(s.v)}.webp" alt="" draggable="false" decoding="async"></span>`
     : s.k === 'd' ? `<span class="sd ${DECOS[s.v] ? 'deco dv-' + esc(s.v) : 'doodle'}">${DECOS[s.v] ? decoSVG(s.v, esc(s.c || '#C0392B')) : doodleSVG(s.v, esc(s.c || '#20243A'))}</span>`
     : s.k === 'f' && typeof freePhotoHTML === 'function' ? freePhotoHTML(s)
@@ -86,6 +86,7 @@ function pageHTML(b, s, side) {
     const placed = new Set((e.st || []).filter(x => x.k === 'f').map(x => x.p)), free = !!(lay.free || placed.size);
     const ph = e.photos.map((x, i) => ({ x, i })).filter(o => o.x && !placed.has(o.x)).slice(0, 6); // jamais de cadre vide : une photo s'ajoute avec le bouton Photo
     return `<div class="pg ${cls}"><p class="pg-kicker">Day ${e.j} · ${esc(dn)}</p>${ph.length ? `<div class="pg-ph n${ph.length}">${ph.map((o, k) => pola(o.x, k, o.x || !t ? '' : `${t.id}|e|${e.id}|${o.i}`, pageFrame(e, o.i))).join('')}</div>` : `<p class="pg-hand" style="margin-top:18px">${edit && !placed.size ? 'Tap “Photo” to put a photo on the page.' : ''}</p>`}${foot}</div>`; }
+  if (lay.full && !String(e.n || '').trim()) return `<div class="pg ${cls}">${foot}</div>`; // modèle pleine page : la page de droite devient un mur de photos
   const ce = (f, max, ph) => edit ? ` contenteditable="plaintext-only" spellcheck="true" data-fld="${f}" data-max="${max}" data-ph="${ph}"` : '';
   return `<div class="pg ${cls}"><h2 class="pg-h"${ce('t', 80, 'Title of the day')}>${esc(e.t)}</h2>${e.d || edit ? `<p class="pg-desc"${ce('d', 200, 'A short description')}>${esc(e.d || '')}</p>` : ''}${e.n || edit ? `<div class="pg-note"${ce('n', 2000, 'Tap here to write about your day…')}>${esc(e.n || '')}</div>` : ''}${foot}</div>`;
 }
@@ -471,7 +472,7 @@ document.addEventListener('input', ev => {
 document.addEventListener('focusout', ev => {
   const el = ev.target; if (!BK || !el.classList || !el.closest('#book')) return; const ent = curEntry(); if (!ent) return;
   if (el.classList.contains('sx')) { const i = +el.closest('.stk').dataset.si, s = ent.st && ent.st[i];
-    if (s && s.k === 'x' && !String(s.v || '').trim()) setTimeout(() => { const a = document.activeElement; if (!BK || curEntry() !== ent || ent.st[i] !== s || String(s.v || '').trim() || (a && a.classList && a.classList.contains('sx'))) return; ent.st.splice(i, 1); if (BK.sel === i) BK.sel = null; save(); bkRender(); }, 250); }
+    if (s && s.k === 'x' && !s.ph && !String(s.v || '').trim()) setTimeout(() => { const a = document.activeElement; if (!BK || curEntry() !== ent || ent.st[i] !== s || String(s.v || '').trim() || (a && a.classList && a.classList.contains('sx'))) return; ent.st.splice(i, 1); if (BK.sel === i) BK.sel = null; save(); bkRender(); }, 250); }
   if (el.dataset.fld === 't' && !el.innerText.trim()) el.innerText = ent.t;
 });
 { const cp0 = closePanel; closePanel = () => { cp0(); if (BK) setTimeout(() => { if (BK && !BK.busy && !$('panel').classList.contains('open')) bkRender(); }, 400); }; }

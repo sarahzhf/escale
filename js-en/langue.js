@@ -97,7 +97,7 @@ function addLangBtn(g) {
   if (!g || g.hidden || g.querySelector('.glang') || ME) return;
   const b = document.createElement('button'); b.type = 'button'; b.className = 'glang';
   b.textContent = LANG === 'en' ? 'Français' : 'English';
-  b.setAttribute('aria-label', LANG === 'en' ? 'Passer l’appli en français' : 'Switch the app to English');
+  b.setAttribute('aria-label', LANG === 'en' ? 'Switch the app to French' : 'Switch the app to English');
   b.onclick = () => setLang(LANG === 'en' ? 'fr' : 'en');
   (g.querySelector('.gwrapx') || g).prepend(b);
 }

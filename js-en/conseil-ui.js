@@ -116,8 +116,10 @@ ACT.cfOpen = d => { const cc = d.c, c = COUNTRIES[cc], D0 = DEST[cc], inc = INC[
     <div class="cf-months">${MOIS.map((m, i) => `<span class="${D0.mois.includes(i + 1) ? 'ok' : ''} ${i + 1 === now ? 'now' : ''}" title="${m}">${m[0].toUpperCase()}</span>`).join('')}</div>
     <p class="small">Best time: ${esc(moisTxt(D0.mois))}${D0.mois.includes(now) ? '. It’s the right time.' : '.'}</p>
     ${inc.length ? `<div class="sec"><h2>The must-sees</h2></div><div class="cf-incl">${inc.map(([n, dsc, r]) => `<div><b>${esc(n)}</b>${dsc ? `<span>${esc(dsc)}</span>` : ''}${r ? '<em class="tagr">Book ahead</em>' : ''}</div>`).join('')}</div>` : ''}
+    <div class="sec"><h2>Entering the country</h2></div>
+    <div class="ip-slot" data-c="${cc}"></div>
     <div class="sec"><h2>Good to know</h2></div>
-    <div class="cf-facts"><div><span>Currency</span><b>${c.code === 'EUR' || c.rate === 1 ? 'Euro' : `${esc(c.code || c.cur)}, 1 € ≈ ${fmtRate(c.rate)} ${esc(c.cur)}`}</b></div><div><span>Documents</span><b>${esc(papers)}</b></div>${typeof pratiqueHTML === 'function' ? pratiqueHTML(cc) : ''}</div>
+    <div class="cf-facts"><div><span>Currency</span><b>${c.code === 'EUR' || c.rate === 1 ? 'Euro' : `${esc(c.code || c.cur)}, 1 € ≈ ${fmtRate(c.rate)} ${esc(c.cur)}`}</b></div><div class="cf-pap"><span>Documents</span><b>${esc(papers)}</b></div>${typeof pratiqueHTML === 'function' ? pratiqueHTML(cc) : ''}</div>
     <p class="small cf-note">Entry requirements change: always check official government travel advice before booking.</p>
     <div class="sec"><h2>What it would cost</h2></div>
     ${(() => { const sv = simFor(cc); return sv ? `<button class="cf-simus" data-act="simu" data-id="${sv.id}">${SV.wallet || SV.star}<span><b>Your simulation: ${fmt(simCalc(sv).pp)} per person</b><em>${esc(sv.city || c.n)}, ${fd(sv.du)} to ${fd(sv.au)}</em></span>${SV.chev}</button>`

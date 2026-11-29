@@ -238,7 +238,8 @@ ACT.profile = () => { let ko = 0; try { ko = Math.round((localStorage.getItem(ca
     <button data-act="setLang">${SV.globeS || SV.globe || SV.spark}Language<span class="small" style="margin-left:auto">${LANG === 'en' ? 'English' : 'Français'}</span></button>
     <button data-act="setPrivacy">${SV.lock}Privacy</button>
     <button data-act="setAI">${SV.spark}AI assistant<span class="small" style="margin-left:auto">${SETTINGS.ai_enabled ? 'on' : 'off'}</span></button>
-    <button data-act="homeSet">${SV.pin}Where I live<span class="small" style="margin-left:auto">${esc(homeOf().n)}</span></button></div>
+    <button data-act="homeSet">${SV.pin}Where I live<span class="small" style="margin-left:auto">${esc(homeOf().n)}</span></button>
+    <button data-act="passSet">${SV.globe || SV.pin}My passport<span class="small" style="margin-left:auto">${esc((COUNTRIES[myPassport()] || {}).n || myPassport())}</span></button></div>
    <p class="setsec">Your feedback</p><div class="menulist">
     <button data-act="rateApp">${SV.star}Rate the app</button>
     <button data-act="feedback">${SV.edit}Give feedback or suggest an improvement</button></div>

@@ -555,3 +555,4 @@ html[data-theme="dark"] .sm-price input{border:1px solid rgba(255,255,255,.12);b
 html[data-theme="dark"] .sm-l input{border:1px solid rgba(255,255,255,.12);background:#161616;color:#ECEBE6}
 html[data-theme="dark"] .qopt,html[data-theme="dark"] .glang{border-color:rgba(255,255,255,.14);background:#161616;color:#ECEBE6}
 html[data-theme="dark"] .qopt.on{background:rgba(120,190,140,.12)}
+html[data-theme="dark"] .land.pv{fill:#2C3B31}

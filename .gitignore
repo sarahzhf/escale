@@ -1,1 +1,4 @@
 .DS_Store
+node_modules/
+tools/i18n/missing.tsv
+tools/i18n/qwords.tsv

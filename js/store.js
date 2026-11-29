@@ -26,10 +26,11 @@ const VIS_FROM_DB = { public: 'public', friends: 'amis', private: 'prive' };
 
 /* ---------- correspondance appli <-> base ---------- */
 // colonnes one_way / open_end présentes dans la base (script SQL v2.10.13 lancé)
-let DB_OW = false, NO_OW = false;
+let DB_OW = false, NO_OW = false, DB_PX = false, NO_PX = false; // DB_PX : colonne countries (v2.17, plusieurs pays par voyage)
 const ROW = {
   trips: t => ({ id: t.id, country_code: t.pays, city: t.ville || null, start_date: t.du, end_date: t.open ? openAu(t) : t.au, budget: Number(t.budget) || 0,
     ...(!NO_OW && (t.ow || t.open || DB_OW) ? { one_way: !!(t.ow || t.open), open_end: !!t.open } : {}),
+    ...(!NO_PX && ((t.pays2 && t.pays2.length) || DB_PX) ? { countries: (t.pays2 || []).filter(k => k !== t.pays).slice(0, 10) } : {}),
     category_budgets: t.budgets || null, places: t.lieux || [], is_favorite: !!t.fav, album_visibility: VIS_TO_DB[t.vis || 'prive'], cover_path: t.cover || null,
     members: t.membres || [], settlements: t.reglements || [], book_color: t.bk || null, checklist: t.todo || [], tickets: t.tickets || [], ...(Array.isArray(t.itin) ? { itinerary: t.itin } : {}) }),
   expenses: ([t, d]) => ({ id: d.id, trip_id: t.id, day: d.j, label: d.l, category: d.c,
@@ -46,7 +47,7 @@ const LIST = {
 };
 // colonnes modifiables (les autres sont figées par la base)
 const UPDATABLE = {
-  trips: ['country_code', 'city', 'start_date', 'end_date', 'one_way', 'open_end', 'budget', 'category_budgets', 'places', 'is_favorite', 'album_visibility', 'cover_path', 'members', 'settlements', 'book_color', 'checklist', 'tickets', 'itinerary'],
+  trips: ['country_code', 'countries', 'city', 'start_date', 'end_date', 'one_way', 'open_end', 'budget', 'category_budgets', 'places', 'is_favorite', 'album_visibility', 'cover_path', 'members', 'settlements', 'book_color', 'checklist', 'tickets', 'itinerary'],
   expenses: ['day', 'label', 'category', 'amount_local', 'currency', 'amount_eur', 'paid_by', 'split', 'sub', 'end_day', 'merchant'],
   journal_entries: ['day', 'title', 'note', 'photo_paths', 'description', 'stickers', 'layout'],
   wishes: ['note'],
@@ -56,7 +57,8 @@ const ORDER_DEL = ['expenses', 'journal_entries', 'wishes', 'trips'];
 
 function fromDb(trips, exps, entries, wishes) {
   if (trips.some(r => 'one_way' in r)) DB_OW = true;
-  const T = trips.map(r => ({ id: r.id, pays: r.country_code, ville: r.city || '', membres: r.members || [], reglements: r.settlements || [], bk: r.book_color || null, du: r.start_date, au: r.end_date, ow: !!(r.one_way || r.open_end), open: !!r.open_end, budget: Number(r.budget),
+  if (trips.some(r => 'countries' in r)) DB_PX = true;
+  const T = trips.map(r => ({ id: r.id, pays: r.country_code, ville: r.city || '', membres: r.members || [], reglements: r.settlements || [], bk: r.book_color || null, du: r.start_date, au: r.end_date, ow: !!(r.one_way || r.open_end), open: !!r.open_end, budget: Number(r.budget), pays2: Array.isArray(r.countries) ? r.countries.filter(k => k && k !== r.country_code) : [],
     budgets: r.category_budgets || null, lieux: r.places || [], todo: r.checklist || [], tickets: r.tickets || [], fav: r.is_favorite, vis: VIS_FROM_DB[r.album_visibility] || 'prive',
     cover: r.cover_path, entrees: [], depenses: [], ...(Array.isArray(r.itinerary) ? { itin: r.itinerary } : {}) }));
   const byId = Object.fromEntries(T.map(t => [t.id, t]));
@@ -130,6 +132,7 @@ async function sync() {
     const had = PENDING.size; updatePending(); if (had && wasOffline) { wasOffline = false; toast('Connexion retrouvée : tout est synchronisé'); if (typeof refresh === 'function') refresh(); }
   } catch (e) {
     if (isNetwork(e)) { setOnline(false); backoff = Math.min(60000, (backoff || 2500) * 2); setTimeout(sync, backoff); }
+    else if (!NO_PX && /countries/.test(e.message || '')) { NO_PX = true; again = true; } // script SQL v2.17 pas encore lancé : les pays en plus restent sur cet appareil
     else if (!NO_OW && /one_way|open_end/.test(e.message || '')) { NO_OW = true; again = true; } // script SQL pas encore lancé : on envoie sans ces colonnes
     else {
       console.warn('sync', e);

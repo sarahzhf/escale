@@ -11,10 +11,10 @@
     let x = Math.random() * w.reduce((a, b) => a + b, 0), i = 0; while (x > w[i]) { x -= w[i]; i++; }
     const r = pool[Math.min(i, pool.length - 1)]; last = [r.cc, ...last].slice(0, 4); return { r, pool };
   };
-  const why = (r, month) => {
+  const why = (r, month, fixed) => {
     const D0 = DEST[r.cc] || {}, st = { culture: 'la culture', gastronomie: 'la cuisine', plage: 'les plages', ville: 'les villes', nature: 'la nature', aventure: 'l’aventure', fete: 'la fête', detente: 'la détente' };
     const s = (D0.st || []).slice(0, 2).map(k => st[k] || k);
-    return [r.good ? `${MOIS[month - 1][0].toUpperCase() + MOIS[month - 1].slice(1)}, c’est une très bonne période pour y aller.` : `Ce n’est pas la saison idéale, mais c’est souvent moins cher et moins bondé.`,
+    month = r.m || month; return [r.good || !fixed ? `${MOIS[month - 1][0].toUpperCase() + MOIS[month - 1].slice(1)}, c’est une très bonne période pour y aller.` : `Ce n’est pas la saison idéale, mais c’est souvent moins cher et moins bondé.`,
       s.length ? `Parfait pour ${s.join(' et ')}.` : ''].filter(Boolean).join(' ');
   };
   function show(month) {
@@ -25,8 +25,8 @@
       <div class="surp-reel" aria-hidden="true"><div class="surp-strip">${reel.map(cc => `<span>${flag(cc)}</span>`).join('')}</div></div>
       <div class="surp-res" aria-live="polite"><h2>${esc(c.n)}${city ? `<span>${esc(city.n)}</span>` : ''}</h2>
         <p class="surp-price">Environ <b class="num">${fmt(city ? city.est : r.est)}</b> par personne, vol compris, pour ${BUD.j} jour${BUD.j > 1 ? 's' : ''}</p>
-        <p class="small">${esc(why(r, month))}</p>
-        <div class="surp-act"><button class="btn full" data-act="simu" data-c="${r.cc}" ${city ? `data-v="${esc(city.n)}"` : ''}>Simuler ce voyage<i>${SV.arrow}</i></button>
+        <p class="small">${esc(why(r, month, !!month))}</p>
+        <div class="surp-act"><button class="btn full" data-act="simu" data-c="${r.cc}" data-m="${r.m || month}" ${city ? `data-v="${esc(city.n)}"` : ''}>Simuler ce voyage<i>${SV.arrow}</i></button>
         <div class="surp-row"><button class="btn2" data-act="surprise" data-m="${month}">${SV.spark || ''}Relancer</button><button class="btn2" data-act="cfOpen" data-c="${r.cc}">Voir le pays</button></div></div></div></div>${CLOSE('Fermer')}`, p => {
       const strip = p.querySelector('.surp-strip'), res2 = p.querySelector('.surp-res'), n = reel.length;
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) { strip.style.transform = `translateX(calc(-${n - 1} * var(--surp-w)))`; res2.classList.add('on'); return; }
@@ -34,6 +34,6 @@
       setTimeout(() => { res2.classList.add('on'); p.querySelector('.surp-reel').classList.add('done'); try { navigator.vibrate && navigator.vibrate(30); } catch (_) { } }, 1650);
     }, { nofocus: true });
   }
-  ACT.surprise = d => { const m = +d.m || ((new Date().getMonth() + 1) % 12) + 1;
+  ACT.surprise = d => { const m = +d.m || 0;
     if ($('panel').classList.contains('open')) { closePanel(); setTimeout(() => show(m), 360); } else show(m); };
 })();

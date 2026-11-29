@@ -6,6 +6,10 @@ const fmt = n => Math.round(n || 0).toLocaleString('fr-FR') + ' €';
 const C = t => COUNTRIES[t.pays] || COUNTRIES.FR;
 /** Nom affiché d'un voyage : la ville si elle est renseignée, sinon le pays (roadtrip). */
 const place = t => (t && t.ville) || C(t).n;
+/* v2.17 : un voyage peut passer par plusieurs pays (pays principal + pays2) */
+const paysOf = t => [t.pays, ...((t && t.pays2) || [])].filter((k, i, a) => k && a.indexOf(k) === i);
+const paysNames = t => paysOf(t).map(k => (COUNTRIES[k] || {}).n).filter(Boolean).join(', ');
+const noBudget = t => !(Number(t.budget) > 0);
 const fmtL = (n, t) => Math.round(n).toLocaleString('fr-FR') + ' ' + C(t).cur;
 const trip = id => S.trips.find(t => t.id === id) || (typeof COLLAB_TRIPS !== 'undefined' ? COLLAB_TRIPS.get(id) : undefined);
 const sorted = () => S.trips.slice().sort((a, b) => D(b.du) - D(a.du));
@@ -65,8 +69,17 @@ const pct = (a, b) => b ? Math.min(100, a / b * 100) : 0;
 
 /* ---------- photos ---------- */
 let photoTarget = null;
+/* v2.17 : couverture automatique d'un voyage sans photo : vue satellite de la destination (MapTiler), sinon une affiche aux couleurs d'Eskalys */
+function autoCover(id) {
+  const t = typeof trip === 'function' ? trip(id) : null; if (!t) return '';
+  const key = (window.ESCALE_CONFIG || {}).maptilerKey, ll = tripLL(t), z = tripPlaces(t).length ? 11 : 5, hue = [...String(t.pays || 'XX')].reduce((a, c) => a + c.charCodeAt(0), 0) % 4;
+  const img = key && ll && navigator.onLine !== false ? `<img class="autocov" src="https://api.maptiler.com/maps/satellite/static/${ll[0].toFixed(3)},${ll[1].toFixed(3)},${z}/640x420@2x.jpg?key=${encodeURIComponent(key)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '';
+  return `<span class="autocv h${hue}">${img}<span class="ac-t"><b>${esc(short(t))}</b><em>${esc(paysNames(t))}</em></span></span>`;
+}
+document.addEventListener('error', e => { const el = e.target; if (el && el.classList && el.classList.contains('autocov')) el.remove(); }, true);
 function phHTML(src, target, label = 'Ajouter une photo') {
-  return `<div class="ph ${src ? 'has' : ''}">${src ? IMG(src) : ''}<button class="add" data-photo="${esc(target)}" aria-label="${esc(label)}">${SV.cam}<span>${esc(label)}</span></button>${src ? `<button class="rm" data-rmphoto="${esc(target)}" aria-label="Retirer la photo">${SV.x}</button>` : ''}</div>`;
+  const auto = !src && /^[^|]+\|cover$/.test(String(target || '')) ? autoCover(String(target).split('|')[0]) : '';
+  return `<div class="ph ${src ? 'has' : auto ? 'has auto' : ''}">${src ? IMG(src) : auto}<button class="add" data-photo="${esc(target)}" aria-label="${esc(label)}">${SV.cam}<span>${esc(label)}</span></button>${src ? `<button class="rm" data-rmphoto="${esc(target)}" aria-label="Retirer la photo">${SV.x}</button>` : ''}</div>`;
 }
 function getPhoto(target) { const [id, kind, ei, pi] = target.split('|'); const t = trip(id); if (!t) return null; if (kind === 'cover') return t.cover; const e = t.entrees.find(x => x.id === ei); return e ? e.photos[+pi] : null; }
 function setPhoto(target, val) {
@@ -136,27 +149,35 @@ function prepHTML(t) {
 ACT.prep = d => prepSheet(d.trip);
 ACT.todoTick = d => { const t = trip(d.trip), x = todoOf(t)[+d.i]; if (!x) return; x.ok = !x.ok; save(); refresh(); if (x.ok && todoOf(t).every(y => y.ok)) toast('Tout est prêt, bon voyage !'); };
 function prepSheet(tid, fresh) {
-  const t = trip(tid); if (!t) return; const cur = todoOf(t), has = l => cur.some(x => x.l === l);
-  const near = [t.ville, ...(t.lieux || [])].join(',').split(/[,;/]|\bet\b/).map(norm).filter(w => w.length > 3), hit = x => near.some(w => norm(x.l + ' ' + x.d).includes(w)) ? 0 : 1;
-  const inc = (INC[t.pays] || []).map(([n, dsc, r]) => ({ k: 'inc', l: n, d: dsc, r: !!r })).sort((a, b) => hit(a) - hit(b)), pra = todoFor(t.pays).map(x => ({ k: x.k, l: x.l })), val = typeof valiseFor === 'function' ? valiseFor(t) : [];
-  if (typeof motItems === 'function') motItems(t).forEach(x => { if (!val.some(v => v.l.toLowerCase().split(' ')[0] === x.l.toLowerCase().split(' ')[0])) val.push(x); });
+  const t = trip(tid); if (!t) return; const cur = todoOf(t), has = l => cur.some(x => x.l === l), f0 = info(t), past = !f0.futur && !f0.enCours;
+  // v2.17 : les incontournables suivent les villes du voyage ; le reste du pays est rangé à part
+  const IF = typeof incForTrip === 'function' ? incForTrip(t) : { cities: [], here: [], rest: (INC[t.pays] || []).map(x => ({ cc: t.pays, x })) };
+  const toInc = ({ x, c, cc }) => ({ k: 'inc', l: x[0], d: x[1], r: !past && !!x[2], c, cc });
+  const inc = IF.cities.length ? IF.here.map(toInc) : IF.rest.map(toInc), incRest = IF.cities.length ? IF.rest.map(toInc) : [];
+  const food = paysOf(t).flatMap(cc => typeof foodOf === 'function' ? foodOf(cc).map(x => ({ k: 'food', l: x.n, d: x.d, tl: x.tl })) : []);
+  const pra = past ? [] : todoFor(t.pays).map(x => ({ k: x.k, l: x.l })), val = past ? [] : typeof valiseFor === 'function' ? valiseFor(t) : [];
+  if (!past && typeof motItems === 'function') motItems(t).forEach(x => { if (!val.some(v => v.l.toLowerCase().split(' ')[0] === x.l.toLowerCase().split(' ')[0])) val.push(x); });
   const sel = new Set(cur.length ? cur.map(x => x.l) : pra.map(x => x.l));
-  const item = x => `<button type="button" class="prp ${sel.has(x.l) ? 'on' : ''}" data-l="${esc(x.l)}"><i>${SV.check}</i><span><b>${esc(x.l)}</b>${x.d ? `<em>${esc(x.d)}</em>` : ''}</span>${x.r ? '<span class="tagr">À réserver</span>' : ''}</button>`;
-  openPanel(`<h2>${fresh ? 'Prépare ton voyage' : 'À préparer'}</h2><p class="small">Coche ce que tu veux suivre pour ${esc(place(t))}. Tu pourras cocher chaque point une fois fait, depuis la page du voyage.</p>
-   ${fresh && typeof motCard === 'function' ? motCard(t) : ''}
-   <div class="ip-slot" data-c="${t.pays}"></div>
-   ${inc.length ? `<div class="sec"><h2>Les incontournables</h2></div><div class="prps">${inc.map(item).join('')}</div>` : ''}
-   <div class="sec"><h2>Checklist pratique</h2></div><div class="prps">${pra.map(item).join('')}</div>
+  const item = x => `<button type="button" class="prp ${sel.has(x.l) ? 'on' : ''}" data-l="${esc(x.l)}"><i>${SV.check}</i><span><b>${esc(x.l)}</b>${x.d ? `<em>${esc(x.d)}</em>` : ''}</span>${x.tl ? `<span class="tagf">${esc(x.tl)}</span>` : x.r ? '<span class="tagr">À réserver</span>' : ''}</button>`;
+  const cityTxt = andList(IF.cities.slice(0, 3)), allN = paysNames(t);
+  const incTitle = IF.cities.length ? (past ? `À ${cityTxt}` : `À faire à ${cityTxt}`) : 'Les incontournables';
+  openPanel(`<h2>${past ? 'Ce que tu as fait' : fresh ? 'Prépare ton voyage' : 'À préparer'}</h2><p class="small">${past ? `Coche ce que tu as fait et goûté pendant ${esc(place(t))}. Ça complète tes souvenirs, et tes amis pourront s’en inspirer.` : `Coche ce que tu veux suivre pour ${esc(place(t))}. Tu pourras cocher chaque point une fois fait, depuis la page du voyage.`}</p>
+   ${!past && fresh && typeof motCard === 'function' ? motCard(t) : ''}
+   ${past ? '' : paysOf(t).map(cc => `<div class="ip-slot" data-c="${cc}" data-trip="${t.id}"></div>`).join('')}
+   ${inc.length ? `<div class="sec"><h2>${esc(incTitle)}</h2></div><div class="prps">${inc.map(item).join('')}</div>` : IF.cities.length ? `<p class="small prp-none">Pas encore d’incontournables enregistrés pour ${esc(cityTxt)}. Ajoute tes idées plus bas, ou regarde ailleurs ${esc(allN)}.</p>` : ''}
+   ${incRest.length ? `<details class="prp-more"><summary>Ailleurs ${esc(paysOf(t).length > 1 ? 'dans ces pays' : typeof enPays === 'function' ? enPays(t.pays) : allN)} <i class="num">${incRest.length}</i></summary><div class="prps">${incRest.map(item).join('')}</div></details>` : ''}
+   ${food.length ? `<div class="sec"><h2>${past ? 'Ce que tu as goûté' : 'À goûter sur place'}</h2></div><div class="prps">${food.map(item).join('')}</div>` : ''}
+   ${pra.length ? `<div class="sec"><h2>Checklist pratique</h2></div><div class="prps">${pra.map(item).join('')}</div>` : ''}
    ${val.length ? `<div class="sec"><h2>Ma valise</h2></div><p class="small">Selon la saison, la durée et le pays. Touche ce que tu veux emporter.</p><div class="prps">${val.map(item).join('')}</div>` : ''}
-   <label class="fld"><span>Ajouter ton idée <i class="opt">facultatif</i></span><input id="pr-own" maxlength="80" placeholder="Ex. Dîner chez Da Michele"></label>
+   <label class="fld"><span>${past ? 'Ajouter un souvenir' : 'Ajouter ton idée'} <i class="opt">facultatif</i></span><input id="pr-own" maxlength="80" placeholder="${past ? 'Ex. Dîner sur le rooftop' : 'Ex. Dîner chez Da Michele'}"></label>
    <button class="btn full" id="pr-ok">Enregistrer<i>${SV.arrow}</i></button>${CLOSE(fresh ? 'Plus tard' : 'Annuler')}`, p => {
     p.querySelectorAll('.prp').forEach(b => b.onclick = () => { const l = b.dataset.l; sel.has(l) ? sel.delete(l) : sel.add(l); b.classList.toggle('on'); });
     p.querySelector('#pr-ok').onclick = () => {
       const keep = cur.filter(x => sel.has(x.l) || x.k === 'own' || x.k === 'reco'), out = keep.slice();
-      [...inc, ...pra, ...val].forEach(x => { if (sel.has(x.l) && !has(x.l)) out.push({ id: uid(), k: x.k, l: x.l, r: x.r || false, ok: false }); });
-      const own = p.querySelector('#pr-own').value.trim().slice(0, 80); if (own && !out.some(x => x.l === own)) out.push({ id: uid(), k: 'own', l: own, r: false, ok: false });
-      const order = x => x.k === 'inc' ? 0 : x.k === 'reco' ? .5 : x.k === 'own' ? 1 : x.k === 'val' ? 3 : 2; t.todo = out.sort((a, b) => order(a) - order(b)).slice(0, 40);
-      save(); closePanel(); refresh(); toast(t.todo.length ? `${t.todo.length} point${t.todo.length > 1 ? 's' : ''} à préparer` : 'Liste vidée'); };
+      [...inc, ...incRest, ...food, ...pra, ...val].forEach(x => { if (sel.has(x.l) && !has(x.l) && !out.some(y => y.l === x.l)) out.push({ id: uid(), k: x.k, l: x.l, r: x.r || false, ok: past }); });
+      const own = p.querySelector('#pr-own').value.trim().slice(0, 80); if (own && !out.some(x => x.l === own)) out.push({ id: uid(), k: 'own', l: own, r: false, ok: past });
+      const order = x => x.k === 'inc' ? 0 : x.k === 'reco' ? .5 : x.k === 'food' ? .8 : x.k === 'own' ? 1 : x.k === 'val' ? 3 : 2; t.todo = out.sort((a, b) => order(a) - order(b)).slice(0, 40);
+      save(); closePanel(); refresh(); toast(past ? (t.todo.length ? `${t.todo.length} souvenir${t.todo.length > 1 ? 's' : ''} noté${t.todo.length > 1 ? 's' : ''}` : 'Liste vidée') : t.todo.length ? `${t.todo.length} point${t.todo.length > 1 ? 's' : ''} à préparer` : 'Liste vidée'); };
   }, { nofocus: true });
 }
 const AU_AR = 'Retour <span class="req">*</span>', AU_AS = 'Fin du voyage <i class="opt">facultatif</i>';
@@ -164,15 +185,18 @@ function tripSheet(id) {
   const t = id ? trip(id) : null; const ow0 = !!(t && (t.ow || t.open)); let ow = ow0;
   openPanel(`<h2>${t ? 'Modifier le voyage' : 'Nouveau voyage'}</h2><p class="small">${t ? 'Change les infos de ce carnet.' : 'Un carnet se crée avec des emplacements vides pour tes photos.'} Les champs marqués <span class="req">*</span> sont obligatoires.</p>
    <label class="fld" data-f="pays"><span>Pays <span class="req">*</span></span><input id="f-pays" autocomplete="off" maxlength="40" placeholder="Tape un pays, ex. Italie" value="${t ? esc(C(t).n) : ''}" required>${paysList()}<em class="ferr"></em></label>
+   <label class="fld" data-f="pays2"><span>Autres pays du voyage <i class="opt">facultatif</i></span><input id="f-pays2" autocomplete="off" maxlength="200" placeholder="Ex. Malaisie, Singapour" value="${t ? esc((t.pays2 || []).map(k => (COUNTRIES[k] || {}).n).filter(Boolean).join(', ')) : ''}"><em class="small">Un voyage en plusieurs étapes : ajoute chaque pays, séparés par des virgules.</em><em class="ferr"></em></label>
    <label class="fld" data-f="ville"><span>Ville ou région <i class="opt">facultatif</i></span><input id="f-ville" maxlength="80" value="${t ? esc(t.ville) : ''}" placeholder="Ex. Pouilles, ou Bari, Lecce, Matera"><em class="small">Plusieurs villes : sépare-les par des virgules, elles apparaîtront sur ta carte. Laisse vide pour un roadtrip.</em></label>
    <div class="seg wide tk-seg" id="f-kind" role="radiogroup" aria-label="Type de trajet"><button type="button" role="radio" data-k="ar" class="${ow0 ? '' : 'on'}" aria-checked="${!ow0}">Aller-retour</button><button type="button" role="radio" data-k="as" class="${ow0 ? 'on' : ''}" aria-checked="${ow0}">Aller simple</button></div>
    <div class="two"><label class="fld" data-f="du"><span>Départ <span class="req">*</span></span><input id="f-du" type="date" required value="${t ? t.du : addDays(TODAY, 30)}"><em class="ferr"></em></label><label class="fld" data-f="au"><span id="f-au-l">${ow0 ? AU_AS : AU_AR}</span><input id="f-au" type="date" ${ow0 ? '' : 'required'} value="${t ? (t.open ? '' : t.au) : addDays(TODAY, 36)}"><em class="ferr"></em></label></div>
    <p class="small tk-note" id="f-as-note" ${ow0 ? '' : 'hidden'}>Pas encore de date de fin ? Laisse vide : ton carnet reste ouvert jour après jour, et tu ajouteras la fin quand tu la connaîtras.</p>
-   <label class="fld" data-f="bud"><span>Budget total en euros <span class="req">*</span></span><input id="f-bud" type="number" inputmode="numeric" min="0" max="10000000" required value="${t ? t.budget : 900}"><em class="ferr"></em></label>
+   <label class="fld" data-f="bud"><span>Budget total en euros <i class="opt">facultatif</i></span><input id="f-bud" type="number" inputmode="numeric" min="0" max="10000000" placeholder="Pas de budget fixé" value="${t && t.budget > 0 ? t.budget : ''}"><em class="small">Laisse vide si tu ne veux pas suivre de budget, tu pourras l’ajouter plus tard.</em><em class="ferr"></em></label>
    <button class="btn full" id="f-ok">${t ? 'Enregistrer' : 'Créer le carnet'}<i>${SV.arrow}</i></button>
    ${t ? `<button class="danger" id="f-del">Supprimer ce carnet</button>` : ''}${CLOSE()}`, p => {
     const bad = (k, msg) => { const f = p.querySelector(`[data-f="${k}"]`); f.classList.add('bad'); f.querySelector('.ferr').textContent = msg; return true; };
-    combo(p.querySelector('#f-pays'), countryItems); combo(p.querySelector('#f-ville'), () => cityItems(paysCode(p.querySelector('#f-pays').value))(), { multi: true });
+    combo(p.querySelector('#f-pays'), countryItems); combo(p.querySelector('#f-pays2'), countryItems, { multi: true });
+    const ccs = () => [paysCode(p.querySelector('#f-pays').value), ...p.querySelector('#f-pays2').value.split(',').map(paysCode)].filter(Boolean);
+    combo(p.querySelector('#f-ville'), () => ccs().flatMap(c => cityItems(c)()), { multi: true, remote: q => cityRemote(q, ccs()) });
     p.querySelectorAll('.fld input').forEach(i => i.addEventListener('input', () => { const f = i.closest('.fld'); f.classList.remove('bad'); const e = f.querySelector('.ferr'); if (e) e.textContent = ''; }));
     const kind = p.querySelector('#f-kind'), auI = p.querySelector('#f-au');
     kind.querySelectorAll('button').forEach(b => b.onclick = () => {
@@ -193,12 +217,14 @@ function tripSheet(id) {
       else if (open) { /* aller simple sans date de fin */ }
       else if (du && D(au) < D(du)) ko = bad('au', ow ? 'La fin doit suivre le départ' : 'Le retour doit suivre le départ');
       else if (du && diffDays(du, au) > 365) ko = bad('au', 'Un voyage dure un an au maximum');
-      if (bt === '' || !(b >= 0) || b > 1e7) ko = bad('bud', 'Indique un budget, même approximatif (0 accepté)');
+      if (bt !== '' && (!(b >= 0) || b > 1e7)) ko = bad('bud', 'Budget non valide');
+      const p2raw = p.querySelector('#f-pays2').value.split(',').map(x => x.trim()).filter(Boolean), pays2 = [...new Set(p2raw.map(paysCode).filter(k => k && k !== pays))].slice(0, 10);
+      if (p2raw.some(x => !paysCode(x))) ko = bad('pays2', 'Un pays n’est pas reconnu, choisis-le dans la liste');
       if (ko) { const f = p.querySelector('.fld.bad input'); f && f.focus(); toast('Il manque des informations'); return; }
       const fin = open ? du : au;
-      if (t) { Object.assign(t, { pays, ville, du, au: fin, ow, open, budget: b }); if (open) t.au = openAu(t); if (t.budgets) { const tot = Object.values(t.budgets).reduce((a, c) => a + c, 0); if (tot !== b) t.budgets = null; } save(); closePanel(); refresh(); toast('Carnet mis à jour'); }
-      else { const nt = { id: uid(), pays, ville, du, au: fin, ow, open, budget: b, cover: null, fav: false, vis: 'prive', lieux: [], todo: [], membres: [], reglements: [], entrees: [{ id: uid(), j: 1, t: 'Premier jour', n: '', photos: [null, null] }], depenses: [] };
-        if (open) nt.au = openAu(nt); S.trips.push(nt); S.envies = S.envies.filter(w => w.pays !== pays); save(); closePanel(); setTimeout(() => { openTrip(nt.id); setTimeout(() => prepSheet(nt.id, true), 420); }, 380); toast('Carnet créé'); }
+      if (t) { Object.assign(t, { pays, pays2, ville, du, au: fin, ow, open, budget: b || 0 }); if (open) t.au = openAu(t); if (t.budgets) { const tot = Object.values(t.budgets).reduce((a, c) => a + c, 0); if (tot !== b) t.budgets = null; } save(); closePanel(); refresh(); toast('Carnet mis à jour'); }
+      else { const nt = { id: uid(), pays, pays2, ville, du, au: fin, ow, open, budget: b || 0, cover: null, fav: false, vis: 'prive', lieux: [], todo: [], membres: [], reglements: [], entrees: [{ id: uid(), j: 1, t: 'Premier jour', n: '', photos: [null, null] }], depenses: [] };
+        if (open) nt.au = openAu(nt); S.trips.push(nt); S.envies = S.envies.filter(w => !paysOf(nt).includes(w.pays)); save(); closePanel(); setTimeout(() => { openTrip(nt.id); setTimeout(() => prepSheet(nt.id, true), 420); }, 380); toast('Carnet créé'); }
     };
     const del = p.querySelector('#f-del'); if (del) del.onclick = () => confirmIn(p, 'Supprimer ce carnet, ses dépenses et ses photos ?', () => {
       [t.cover, ...t.entrees.flatMap(e => e.photos), ...(t.tickets || []).filter(x => x.kind === 'doc').map(x => x.p)].forEach(releaseMedia);
@@ -383,7 +409,7 @@ function openTrip(id, keep) {
     <div class="sec"><h2>Album</h2><button class="more" data-act="albumVis" data-trip="${t.id}">${esc(VISN[t.vis || 'prive'])}</button></div>
     <p class="small">${t.vis === 'public' ? 'Tout le monde peut voir les photos et les pages de ce carnet (jamais les dépenses).' : t.vis === 'amis' ? 'Tes amis peuvent voir les photos et les pages de ce carnet (jamais les dépenses).' : 'Ce carnet est privé : toi seule le vois.'}</p>
     <div class="sec"><h2>Budget</h2><button class="more" data-act="budget" data-trip="${t.id}">Modifier</button></div>
-    <button class="bud num" data-act="depTrip" data-trip="${t.id}" aria-label="Voir l'analyse du budget"><div class="t"><b>${fmt(s)}</b><span>sur ${fmt(t.budget)}</span></div><div class="tr"><i class="${s > t.budget ? 'ko' : ''}" style="width:${pct(s, t.budget)}%"></i></div><div class="rw"><span>${f.futur ? 'Pas encore de dépenses' : f.enCours ? fmt(t.budget - s) + ' restants' : (diff <= 0 ? pc + ' % sous le budget' : pc + ' % au-dessus')}</span><span>${top[1] ? 'plus gros poste : ' + CATS[top[0]].n.toLowerCase() : ''}</span></div></button>
+    ${noBudget(t) ? `<button class="bud num" data-act="depTrip" data-trip="${t.id}" aria-label="Voir les dépenses"><div class="t"><b>${fmt(s)}</b><span>dépensés</span></div><div class="rw"><span>Pas de budget fixé</span><span class="link" data-act="budget" data-trip="${t.id}">Ajouter un budget</span></div></button>` : `<button class="bud num" data-act="depTrip" data-trip="${t.id}" aria-label="Voir l'analyse du budget"><div class="t"><b>${fmt(s)}</b><span>sur ${fmt(t.budget)}</span></div><div class="tr"><i class="${s > t.budget ? 'ko' : ''}" style="width:${pct(s, t.budget)}%"></i></div><div class="rw"><span>${f.futur ? 'Pas encore de dépenses' : f.enCours ? fmt(t.budget - s) + ' restants' : (diff <= 0 ? pc + ' % sous le budget' : pc + ' % au-dessus')}</span><span>${top[1] ? 'plus gros poste : ' + CATS[top[0]].n.toLowerCase() : ''}</span></div></button>`}
     <div class="sec"><h2>Moments</h2><button class="more" data-act="dtab" data-v="photos">Tout voir</button></div>
     <div class="mstrip">${allPh.slice(0, 12).map(([p, tg]) => phHTML(p, tg)).join('')}</div>
     <div class="ai-note"><b>Le mot de l'assistant</b>${esc(noteFor(t))}</div>`;
@@ -588,7 +614,7 @@ function renderHome() {
        <button class="heart ${t.fav ? 'on' : ''}" data-act="fav" data-trip="${t.id}" aria-label="Favori">${t.fav ? SV.heartF : SV.heart}</button>
        <div class="tx"><span class="badge">${SV.leaf}${cur ? `En cours, jour ${info(t).jour} sur ${info(t).jours}` : next ? `Départ dans ${diffDays(TODAY, t.du)} jours` : 'Terminé'}</span>
          <h3>${esc(place(t))} ${flag(t.pays)}</h3><p class="sub">${esc(C(t).n)}, ${tripDates(t)}</p>
-         <p class="row num"><span>${SV.page}${t.entrees.length} page${t.entrees.length > 1 ? 's' : ''}</span><span>${SV.clock}${info(t).jours} jours</span><span>${cur ? `Reste <b>${fmt(t.budget - spentOf(t))}</b>` : `Budget <b>${fmt(t.budget)}</b>`}</span></p></div></div>` : ''}
+         <p class="row num"><span>${SV.page}${t.entrees.length} page${t.entrees.length > 1 ? 's' : ''}</span><span>${SV.clock}${info(t).jours} jours</span><span>${noBudget(t) ? (cur ? `<b>${fmt(spentOf(t))}</b> dépensés` : 'Pas de budget') : cur ? `Reste <b>${fmt(t.budget - spentOf(t))}</b>` : `Budget <b>${fmt(t.budget)}</b>`}</span></p></div></div>` : ''}
      ${exps.length ? `<div class="sec"><h2>Dernières dépenses</h2><button class="more" data-act="depTrip" data-trip="${cur.id}">Tout voir</button></div>
      <div class="xlist">${exps.map(d => `<button class="xrow" data-act="editExp" data-trip="${cur.id}" data-id="${d.id}"><span class="ic">${ico(d.c)}</span><span class="m"><b>${esc(d.l)}</b><span>${esc(short(cur))}, jour ${d.j}, ${CATS[d.c].n}</span><strong class="num">${fmt(d.eur)}</strong></span><span class="r"><span>${d.v != null ? fmtL(d.v, cur) : ''}</span><span>${SV.dots.replace('<svg', '<svg width="16" height="16"')}</span></span></button>`).join('')}</div>` : ''}`}
      <div class="sec"><h2>Mes envies</h2><button class="more" data-act="addWish">Ajouter</button></div>
@@ -621,16 +647,17 @@ function renderCards() {
   const days = S.trips.reduce((a, t) => a + info(t).jours, 0);
   $('s-carnets').innerHTML = `
    <div class="vtop"><button class="iconbtn" data-act="back" aria-label="Retour">${SV.back}</button><h1>Mes voyages</h1><div class="r"><button class="iconbtn" data-act="go" data-to="journal" aria-label="Journal">${SV.book}</button><button class="iconbtn" data-act="go" data-to="carte" aria-label="Carte">${SV.globe}</button><button class="iconbtn" data-act="go" data-to="conseil" aria-label="Conseils">${SV.star}</button><button class="iconbtn" data-act="newTrip" aria-label="Nouveau voyage">${SV.plus}</button></div></div>
-   <div class="vsearch">${SV.globe}<div><b>${S.trips.length} carnet${S.trips.length > 1 ? 's' : ''}, ${new Set(S.trips.map(x => x.pays)).size} pays</b><span>${days} jours de voyage, ${fmt(S.trips.reduce((a, x) => a + spentOf(x), 0))} dépensés</span></div></div>
+   <div class="vsearch">${SV.globe}<div><b>${S.trips.length} carnet${S.trips.length > 1 ? 's' : ''}, ${new Set(S.trips.flatMap(paysOf)).size} pays</b><span>${days} jours de voyage, ${fmt(S.trips.reduce((a, x) => a + spentOf(x), 0))} dépensés</span></div></div>
    ${typeof shelfBanner === 'function' ? shelfBanner() : ''}
    ${S.trips.length ? `<div class="vchips">${years.length ? ddHTML('vy', 'Année', years.map(y => [y, String(y)]), vF.y === 'all' ? '' : vF.y) : ''}${V_STATUS.map(([k, l, fn]) => { const n = S.trips.filter(t => inYear(t) && fn(t)).length; return `<button data-act="vf" data-k="s" data-v="${k}" class="${vF.s === k ? 'on' : ''}" ${n || k === 'all' ? '' : 'disabled'}>${l}<i class="num">${n}</i></button>`; }).join('')}</div>
 ` : ''}
    ${S.trips.length && !list.length ? `<div class="emptyj">Aucun voyage avec ces filtres. <button class="link" data-act="vf" data-k="reset">Tout afficher</button></div>` : ''}
+   <button class="vnew" data-act="newTrip">${SV.plus}<span><b>Nouveau voyage</b><em>Crée un carnet pour ton prochain départ, ou un voyage déjà fait</em></span></button>
    <div class="vlist">${list.map(t => { const f = info(t), s = spentOf(t);
      return `<div class="vcard"><div style="position:relative">${phHTML(t.cover, `${t.id}|cover`, 'Ajouter une couverture')}<button class="heart ${t.fav ? 'on' : ''}" data-act="fav" data-trip="${t.id}" aria-label="Favori">${t.fav ? SV.heartF : SV.heart}</button></div>
-       <button class="bd" data-open="${t.id}"><span class="l1"><b>${esc(place(t))}</b><span class="num">${SV.star}${photosCount(t)}</span></span><span class="l2">${esc(C(t).n)}, ${tripDates(t)} ${D(t.du).getFullYear()}, ${f.jours} jours</span>
-       <span class="l3 num">${f.futur ? `Budget <b>${fmt(t.budget)}</b>` : s <= t.budget ? `<s>${fmt(t.budget)}</s><b>${fmt(s)}</b> dépensés` : `<b>${fmt(s)}</b> dépensés, budget ${fmt(t.budget)}`}</span></button></div>`; }).join('')}
-     <button class="vcard new" data-act="newTrip">${SV.plus}Nouveau voyage</button></div>`;
+       <button class="bd" data-open="${t.id}"><span class="l1"><b>${esc(place(t))}</b><span class="num">${SV.star}${photosCount(t)}</span></span><span class="l2">${esc(paysNames(t))}, ${tripDates(t)} ${D(t.du).getFullYear()}, ${f.jours} jours</span>
+       <span class="l3 num">${noBudget(t) ? (f.futur ? 'Pas de budget fixé' : `<b>${fmt(s)}</b> dépensés`) : f.futur ? `Budget <b>${fmt(t.budget)}</b>` : s <= t.budget ? `<s>${fmt(t.budget)}</s><b>${fmt(s)}</b> dépensés` : `<b>${fmt(s)}</b> dépensés, budget ${fmt(t.budget)}`}</span></button></div>`; }).join('')}
+     </div>`;
 }
 DD.vy = v => { vF.y = v || 'all'; renderCards(); };
 ACT.vf = d => { if (d.k === 'reset') vF = { s: 'all', y: 'all' }; else vF[d.k] = d.v; renderCards(); };
@@ -731,13 +758,24 @@ ACT.setJournal = d => { jId = d.trip; closePanel(); renderJournal(); };
 
 /* ---------- carte à plat ---------- */
 /** Toutes les villes et régions visitées (sauf le point principal déjà épinglé), pour les afficher en petits points. */
+/* v2.17 : sur le globe et le plan, seules les villes et régions visitées se colorient ; le pays entier seulement si aucune ville n'est notée */
+let ZONES = null, zonesKey = '';
+function visitZones() {
+  const cur = currentTrip(), key = S.trips.map(t => [t.id, t.pays, (t.pays2 || []).join(), t.ville, (t.lieux || []).join(), t === cur ? 1 : 0].join(':')).join('|');
+  if (ZONES && key === zonesKey) return ZONES; zonesKey = key;
+  const full = new Set(), part = new Set(), curFull = new Set(), circ = [];
+  S.trips.forEach(t => { const names = [...String(t.ville || '').split(/\s*(?:,|;|\/|\+|&|\bet\b|→|->)\s*/i), ...(t.lieux || [])].map(x => String(x).trim()).filter(Boolean), isCur = t === cur;
+    paysOf(t).forEach(cc => { const iso = (COUNTRIES[cc] || {}).iso; if (!iso) return; const lls = names.map(n => placeLL(n, cc)).filter(Boolean);
+      if (!lls.length) (isCur ? curFull : full).add(iso); else { part.add(iso); lls.forEach(ll => circ.push({ ll, cur: isCur, g: d3.geoCircle().center(ll).radius(.42)() })); } }); });
+  return ZONES = { full, part, curFull, circ };
+}
 function cityDots() { const out = []; S.trips.forEach(t => tripPlaces(t).forEach((c, i) => { if (i > 0 || t.lieux && t.lieux.length || t.ville) out.push({ n: c.n, ll: c.ll, on: t.id === mapSel, main: i === 0 }); })); return out; }
 let mapSel = null, mapT = { x: 0, y: 0, k: 1 }, mapBuilt = false, mproj = null;
 let mapMode = (() => { try { return localStorage.getItem('escale:map') || 'globe'; } catch (e) { return 'globe'; } })();
 const mapToggle = () => `<div class="mtoggle" role="tablist"><button class="${mapMode === 'globe' ? 'on' : ''}" data-act="mapMode" data-v="globe">${SV.globe}Globe 3D</button><button class="${mapMode === 'plan' ? 'on' : ''}" data-act="mapMode" data-v="plan">${SV.flatmap}Plan</button><button data-act="itinOpen">${SV.pin}Itinéraire</button></div>`;
 ACT.mapMode = d => { if (d.v === mapMode) return; mapMode = d.v; try { localStorage.setItem('escale:map', d.v); } catch (e) { } mapBuilt = false; renderCarte(); };
 // légende lisible : couleurs franches et nombre de pays dans chaque groupe
-const mapLegend = () => { const cur = currentTrip(), vis = new Set(S.trips.filter(t => !info(t).futur && t !== cur).map(t => t.pays)), wi = new Set(S.envies.map(w => w.pays));
+const mapLegend = () => { const cur = currentTrip(), vis = new Set(S.trips.filter(t => !info(t).futur && t !== cur).flatMap(paysOf)), wi = new Set(S.envies.map(w => w.pays));
   return `<div class="glegend"><span><i class="v"></i>Visités <b class="num">${vis.size}</b></span>${cur ? `<span><i class="c"></i>En cours</span>` : ''}<span><i class="w"></i>Envies <b class="num">${wi.size}</b></span></div>`; };
 const mapItems = () => [...S.trips.map(t => ({ t, wish: false })), ...S.envies.map(w => ({ t: w, wish: true }))];
 const pinHTML = ({ t, wish }, extra = '') => `<button class="mpin ${wish ? 'wish' : ''} ${!wish && t.id === mapSel ? 'on' : ''}" ${extra} data-pin="${wish ? '' : t.id}" data-wish="${wish ? esc(C(t).n) : ''}" aria-label="${wish ? 'Envie : ' + esc(C(t).n) : esc(place(t))}"><span class="c">${!wish && t.cover ? IMG(t.cover) : flag(t.pays)}</span></button>`;
@@ -748,12 +786,12 @@ function renderCarte() {
   const W = 1400, H = 720;
   if (!mproj) mproj = d3.geoNaturalEarth1().fitExtent([[0, 0], [W, H]], { type: 'Sphere' });
   const feats = topojson.feature(WORLD, WORLD.objects.countries).features.filter(f => f.id !== '010');
-  const path = d3.geoPath(mproj), cur = currentTrip(), visited = new Set(S.trips.map(t => C(t).iso)), wish = new Set(S.envies.map(w => C(w).iso));
+  const path = d3.geoPath(mproj), cur = currentTrip(), Z = visitZones(), wish = new Set(S.envies.map(w => C(w).iso));
   if (!mapSel || !trip(mapSel)) mapSel = (cur || sorted()[0] || {}).id;
-  sc.innerHTML = `<div class="mapwrap" id="mapwrap"><div class="mapinner" id="mapinner"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-label="Carte du monde de tes voyages">${feats.map(f => `<path class="land ${cur && f.id === C(cur).iso ? 'c' : visited.has(f.id) ? 'v' : wish.has(f.id) ? 'w' : ''}" d="${path(f)}"/>`).join('')}</svg>
+  sc.innerHTML = `<div class="mapwrap" id="mapwrap"><div class="mapinner" id="mapinner"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-label="Carte du monde de tes voyages">${feats.map(f => `<path class="land ${Z.curFull.has(f.id) ? 'c' : Z.full.has(f.id) ? 'v' : Z.part.has(f.id) ? 'pv' : wish.has(f.id) ? 'w' : ''}" d="${path(f)}"/>`).join('')}${Z.circ.map(c => `<path class="zone${c.cur ? ' c' : ''}" d="${path(c.g)}"/>`).join('')}</svg>
      ${cityDots().map(c => { const [x, y] = mproj(c.ll); return `<span class="mcity${c.on ? ' on' : ''}" style="left:${x}px;top:${y}px"></span><span class="mlabel city" style="left:${x}px;top:${y}px">${esc(c.n)}</span>`; }).join('')}
      ${mapItems().map(it => { const [x, y] = mproj(it.wish ? C(it.t).ll : tripLL(it.t)); return pinHTML(it, `style="left:${x}px;top:${y}px"`) + `<span class="mlabel" style="left:${x}px;top:${y}px">${esc(it.wish ? C(it.t).n : short(it.t))}</span>`; }).join('')}</div></div>
-   <div class="maphead"><div class="mh-row"><h1 class="bigtitle">Carte</h1><span class="mh-btns"><button class="pill fs-btn" data-act="go" data-to="monde">${SV.scale}En chiffres</button><button class="pill fs-btn" data-act="friendStats">${SV.users}Entre amis</button></span></div><p class="caps" style="margin-top:6px">${new Set(S.trips.map(t => t.pays)).size} pays visités, ${S.envies.length} envie${S.envies.length > 1 ? 's' : ''}</p></div>
+   <div class="maphead"><div class="mh-row"><h1 class="bigtitle">Carte</h1><span class="mh-btns"><button class="pill fs-btn" data-act="go" data-to="monde">${SV.scale}En chiffres</button><button class="pill fs-btn" data-act="friendStats">${SV.users}Entre amis</button></span></div><p class="caps" style="margin-top:6px">${new Set(S.trips.flatMap(paysOf)).size} pays visités, ${S.envies.length} envie${S.envies.length > 1 ? 's' : ''}</p></div>
    ${mapToggle()}${mapLegend()}
    <div class="zoom"><button data-act="zoom" data-z="1.4" aria-label="Zoomer">${SV.plus}</button><button data-act="zoom" data-z="0.7" aria-label="Dézoomer">${SV.minus}</button><button data-act="zoomAll" aria-label="Tout afficher">${SV.globe}</button></div>
    <div id="mapcard"></div>`;
@@ -800,7 +838,7 @@ function renderGlobe() {
   const items = mapItems();
   if (!mapSel || !trip(mapSel)) mapSel = (currentTrip() || sorted()[0] || {}).id;
   sc.innerHTML = `<div class="gwrap" id="gwrap"><canvas id="gcv2"></canvas><div class="gpins2" id="gpins2">${items.map(it => pinHTML(it, 'data-act="gpin"')).join('')}</div></div>
-   <div class="maphead"><div class="mh-row"><h1 class="bigtitle">Carte</h1><span class="mh-btns"><button class="pill fs-btn" data-act="go" data-to="monde">${SV.scale}En chiffres</button><button class="pill fs-btn" data-act="friendStats">${SV.users}Entre amis</button></span></div><p class="caps" style="margin-top:6px">${new Set(S.trips.map(t => t.pays)).size} pays visités, ${S.envies.length} envie${S.envies.length > 1 ? 's' : ''}</p></div>
+   <div class="maphead"><div class="mh-row"><h1 class="bigtitle">Carte</h1><span class="mh-btns"><button class="pill fs-btn" data-act="go" data-to="monde">${SV.scale}En chiffres</button><button class="pill fs-btn" data-act="friendStats">${SV.users}Entre amis</button></span></div><p class="caps" style="margin-top:6px">${new Set(S.trips.flatMap(paysOf)).size} pays visités, ${S.envies.length} envie${S.envies.length > 1 ? 's' : ''}</p></div>
    ${mapToggle()}${mapLegend()}
    <div class="zoom"><button data-act="zoom" data-z="1.4" aria-label="Zoomer">${SV.plus}</button><button data-act="zoom" data-z="0.7" aria-label="Dézoomer">${SV.minus}</button><button data-act="zoomAll" aria-label="Recentrer">${SV.globe}</button></div>
    <div id="mapcard"></div>`;
@@ -831,8 +869,10 @@ function glDraw() {
   g = ctx.createRadialGradient(cx - R * .35, cy - R * .4, R * .1, cx, cy, R); g.addColorStop(0, '#EEF4F3'); g.addColorStop(1, '#C2D4D3');
   ctx.beginPath(); glPath({ type: 'Sphere' }); ctx.fillStyle = g; ctx.fill();
   ctx.beginPath(); glPath(glGrat); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = .6; ctx.stroke();
-  const visited = new Set(S.trips.map(t => C(t).iso)), cur = currentTrip(), curIso = cur ? C(cur).iso : null, wish = new Set(S.envies.map(w => C(w).iso));
-  glFeats.forEach(f => { ctx.beginPath(); glPath(f); const isW = !visited.has(f.id) && f.id !== curIso && wish.has(f.id); ctx.fillStyle = f.id === curIso ? '#264D33' : visited.has(f.id) ? '#6FA882' : isW ? '#F3C979' : '#FBFAF7'; ctx.fill(); ctx.strokeStyle = isW ? '#D9962B' : 'rgba(120,125,115,.35)'; ctx.lineWidth = isW ? 1.1 : .5; ctx.stroke(); });
+  const Z = visitZones(), wish = new Set(S.envies.map(w => C(w).iso));
+  glFeats.forEach(f => { ctx.beginPath(); glPath(f); const v = Z.full.has(f.id) || Z.curFull.has(f.id), pt = Z.part.has(f.id), isW = !v && !pt && wish.has(f.id);
+    ctx.fillStyle = Z.curFull.has(f.id) ? '#264D33' : Z.full.has(f.id) ? '#6FA882' : pt ? '#E3EDE5' : isW ? '#F3C979' : '#FBFAF7'; ctx.fill(); ctx.strokeStyle = isW ? '#D9962B' : 'rgba(120,125,115,.35)'; ctx.lineWidth = isW ? 1.1 : .5; ctx.stroke(); });
+  Z.circ.forEach(c => { ctx.beginPath(); glPath(c.g); ctx.fillStyle = c.cur ? 'rgba(38,77,51,.9)' : 'rgba(111,168,130,.92)'; ctx.fill(); });
   g = ctx.createRadialGradient(cx - R * .3, cy - R * .35, R * .2, cx, cy, R * 1.02); g.addColorStop(0, 'rgba(255,255,255,.14)'); g.addColorStop(.7, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(15,25,20,.25)');
   ctx.beginPath(); glPath({ type: 'Sphere' }); ctx.fillStyle = g; ctx.fill();
   const center = [-GL.rot[0], -GL.rot[1]];

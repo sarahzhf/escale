@@ -44,3 +44,18 @@ function cityInc(cc, city) { const k = String(city || '').normalize('NFD').repla
   const all = (typeof INC !== 'undefined' && INC[cc]) || [];
   if (k) { const w = all.filter(([n, d]) => (n + ' ' + d).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(k)); if (w.length) return w; }
   return k && cc === 'FR' ? [] : all; }
+/* v2.17 : incontournables d'une ville seulement (jamais ceux de tout le pays) */
+const cityKey = c => String(c || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[’'-]/g, ' ').replace(/\s+/g, ' ').trim();
+function cityIncOnly(cc, city) { const k = cityKey(city); if (!k) return [];
+  if (CITY_INC[k]) return CITY_INC[k];
+  const alt = typeof PLACE_IDX !== 'undefined' ? Object.keys(CITY_INC).find(x => x !== k && PLACE_IDX[x] && PLACE_IDX[k] && PLACE_IDX[x].some(a => PLACE_IDX[k].some(b => a.cc === b.cc && Math.abs(a.ll[0] - b.ll[0]) < .05 && Math.abs(a.ll[1] - b.ll[1]) < .05))) : null;
+  if (alt) return CITY_INC[alt];
+  const all = (typeof INC !== 'undefined' && INC[cc]) || [];
+  return all.filter(([n, d]) => cityKey(n + ' ' + d).includes(k)); }
+/** Pour un voyage : ce qu'il y a à faire dans ses villes, puis le reste du pays à part. */
+function incForTrip(t) {
+  const cities = [...String(t.ville || '').split(/\s*(?:,|;|\/|\+|&|\bet\b|→|->)\s*/i), ...(t.lieux || [])].map(x => String(x).trim()).filter(Boolean);
+  const ccs = [t.pays, ...(t.pays2 || [])].filter(Boolean), here = [], seen = new Set();
+  cities.forEach(c => { let L = []; for (const cc of ccs) { L = cityIncOnly(cc, c); if (L.length) break; } L.forEach(x => { if (!seen.has(x[0])) { seen.add(x[0]); here.push({ c, x }); } }); });
+  const rest = ccs.flatMap(cc => ((typeof INC !== 'undefined' && INC[cc]) || []).filter(x => !seen.has(x[0])).map(x => ({ cc, x })));
+  return { cities, here, rest }; }

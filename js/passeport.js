@@ -60,7 +60,7 @@ function ppStamp(v, n, isNew) {
 const PP_POS = [[5, 14], [50, 18], [7, 50], [49, 54]], PP_PER = 4;
 const ppPrefs = () => (SETTINGS && SETTINGS.passport) || {};
 const ppCol = hex => PP_COLORS.find(c => c[0] === hex) || PP_COLORS[0];
-const ppVisasOf = trips => { const seen = new Map(); trips.filter(t => t.du <= TODAY).slice().sort((a, b) => a.du.localeCompare(b.du)).forEach(t => { if (!seen.has(t.pays)) seen.set(t.pays, { cc: t.pays, du: t.du, city: t.ville }); }); return [...seen.values()]; };
+const ppVisasOf = trips => { const seen = new Map(); trips.filter(t => t.du <= TODAY).slice().sort((a, b) => a.du.localeCompare(b.du)).forEach(t => [t.pays, ...(t.pays2 || [])].forEach((k, i) => { if (k && !seen.has(k)) seen.set(k, { cc: k, du: t.du, city: i ? '' : t.ville }); })); return [...seen.values()]; };
 const ppVisas = () => ppVisasOf(S.trips);
 const ppGuil = s => { let w = ''; for (let y = 6; y < 340; y += 7) w += `<path d="M0 ${y} Q 20 ${y - 5 - s} 40 ${y} T 80 ${y} T 120 ${y} T 160 ${y} T 200 ${y} T 240 ${y}"/>`; let r = ''; for (let i = 0; i < 18; i++) r += `<ellipse cx="120" cy="175" rx="95" ry="32" transform="rotate(${i * 10} 120 175)"/>`;
   return `<svg class="pp-guil" viewBox="0 0 240 340" preserveAspectRatio="none" fill="none" aria-hidden="true"><g stroke="#D5CCB2" stroke-width=".35">${w}</g><g stroke="#D9CFB4" stroke-width=".3">${r}</g><circle cx="120" cy="175" r="22" stroke="#D2C7AB" stroke-width=".5"/><text x="120" y="181" text-anchor="middle" font-family="Cormorant Garamond,serif" font-size="16" fill="#E2D9C2">E</text></svg>`; };

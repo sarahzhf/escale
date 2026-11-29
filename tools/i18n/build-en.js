@@ -10,7 +10,7 @@ const ROOT = path.resolve(process.argv[2] || '.');
 const HERE = __dirname;
 const dict = JSON.parse(fs.readFileSync(path.join(HERE, 'en.json'), 'utf8'));
 const PATCHES = require('./patches.js'), QUASI = PATCHES.QUASI, GLOBAL = PATCHES.GLOBAL, QLOG = [];
-const SKIP = new Set(['world.js', 'lang.js', 'i18n.js']);
+const SKIP = new Set(['world.js', 'lang.js', 'i18n.js', 'villes-monde.js', 'plats.js']);
 const OUT = path.join(ROOT, 'js-en');
 fs.mkdirSync(OUT, { recursive: true });
 

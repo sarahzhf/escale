@@ -20,6 +20,14 @@ const nextBest = cc => { const best = (DEST[cc] && DEST[cc].mois) || [], now = D
   return addDays(TODAY, 30); };
 const cityList = s => String(s || '').split(/\s*(?:,|;|\/|\+|→|->)\s*/).map(x => x.trim()).filter(Boolean).slice(0, 8);
 
+/* v2.17 : les activités proposées suivent les villes choisies (plus celles de tout le pays) ; les tiennes et celles cochées restent */
+function simActsFor(cc, cities, keep) {
+  const L = cityList(cities), mine = (keep || []).filter(a => a.mine || a.on), names = new Set(mine.map(a => norm(a.n))), out = mine.slice();
+  const add = (n, d) => { if (!names.has(norm(n))) { names.add(norm(n)); out.push({ n, d: d || '', p: null, on: false }); } };
+  L.forEach(c => (typeof cityIncOnly === 'function' ? cityIncOnly(cc, c) : []).forEach(([n, d]) => add(n, L.length > 1 ? `${c}, ${d}` : d)));
+  if (!L.length || out.length === mine.length) (INC[cc] || []).forEach(([n, d]) => add(n, d));
+  return out;
+}
 /** Nouvelle simulation pour un pays (et une ville si on la connaît). */
 function newSim(cc, city, du) {
   const d0 = du || nextBest(cc), m = typeof cfMonth !== 'undefined' && cfMonth ? cfMonth : null;
@@ -27,7 +35,7 @@ function newSim(cc, city, du) {
   if (m && !du) { const now = D(TODAY).getMonth() + 1; start = `${D(TODAY).getFullYear() + (m < now ? 1 : 0)}-${String(m).padStart(2, '0')}-10`;
     if (diffDays(TODAY, start) < 7) start = m === now && diffDays(TODAY, addDays(TODAY, 7)) >= 0 && D(addDays(TODAY, 7)).getMonth() + 1 === m ? addDays(TODAY, 7) : `${D(TODAY).getFullYear() + 1}-${String(m).padStart(2, '0')}-10`; }
   const main = city || (placesOf(cc)[0] && Object.keys(PLACES[cc] || {})[0] ? placeName(Object.keys(PLACES[cc])[0]) : '');
-  return { id: uid(), cc, city: main, du: start, au: addDays(start, 6), n: 1, style: 'confort', repas: 'mix', acts: (typeof cityInc === 'function' ? cityInc(cc, main) : INC[cc] || []).map(([n, dsc]) => ({ n, d: dsc || '', p: null, on: false })), vol: null, log: null, at: Date.now() };
+  return { id: uid(), cc, city: main, du: start, au: addDays(start, 6), n: 1, style: 'confort', repas: 'mix', acts: simActsFor(cc, main, []), vol: null, log: null, at: Date.now() };
 }
 
 /** Le calcul, par personne puis pour le groupe. */
@@ -107,7 +115,9 @@ function simMount(p) {
     if (ai && ai.activities.length) { const mine = s.acts.filter(a => a.mine || a.on), names = new Set(mine.map(a => norm(a.n)));
       s.acts = [...mine, ...ai.activities.filter(a => !names.has(norm(a.n))).map(a => ({ n: a.n, d: [a.c !== city ? a.c : '', a.d].filter(Boolean).join(', '), p: a.p || null, on: false }))]; }
     redrawActs(); const m = p.querySelector('#sm-meals'); if (m) { m.nextElementSibling.remove(); m.outerHTML = simMealsHTML(s); bindMeals(); } re(); };
-  p.querySelector('#sm-city').onchange = () => { s.city = p.querySelector('#sm-city').value.trim().slice(0, 120); re(); loadAI(); };
+  const ci = p.querySelector('#sm-city'); ci.removeAttribute('list'); if (typeof combo === 'function') combo(ci, () => cityItems(s.cc)(), { multi: true, remote: q => cityRemote(q, [s.cc]) });
+  let ct = null; const cityUpd = () => { const v = ci.value.replace(/,\s*$/, '').trim().slice(0, 120); if (v === s.city) return; s.city = v; s.acts = simActsFor(s.cc, v, s.acts); redrawActs(); re(); clearTimeout(ct); ct = setTimeout(loadAI, 600); };
+  ci.onchange = cityUpd; ci.addEventListener('input', () => { clearTimeout(ct); ct = setTimeout(cityUpd, 700); });
   p.querySelector('#sm-du').onchange = e => { const v = e.target.value; if (!v) return; const len = diffDays(s.du, s.au); s.du = v; if (diffDays(s.du, s.au) < 0 || len >= 0) s.au = addDays(v, Math.max(0, len)); p.querySelector('#sm-au').value = s.au; re(); };
   p.querySelector('#sm-au').onchange = e => { const v = e.target.value; if (!v) return; s.au = diffDays(s.du, v) < 0 ? s.du : v; e.target.value = s.au; re(); };
   p.querySelectorAll('.sm-step button').forEach(b => b.onclick = () => { s.n = Math.min(20, Math.max(1, s.n + +b.dataset.n)); p.querySelector('#sm-n').textContent = s.n; re(); });
@@ -119,7 +129,8 @@ function simMount(p) {
 /** Ouvre le simulateur : nouveau pour un pays, ou une simulation enregistrée. */
 function openSim(s) { SIM = s; openPanel(simHTML(s), simMount, { nofocus: true }); }
 ACT.simu = d => { const old = d.id ? simus().find(x => x.id === d.id) : null; if (old) return openSim(JSON.parse(JSON.stringify(old)));
-  if (!COUNTRIES[d.c]) return; const go1 = () => openSim(newSim(d.c, d.v || ''));
+  if (!COUNTRIES[d.c]) return; const mm = +d.m, du = mm ? (() => { const now = D(TODAY).getMonth() + 1, y = D(TODAY).getFullYear() + (mm < now || (mm === now && D(TODAY).getDate() > 3) ? 1 : 0); return `${y}-${String(mm).padStart(2, '0')}-10`; })() : null;
+  const go1 = () => openSim(newSim(d.c, d.v || '', du));
   if ($('panel').classList.contains('open')) { closePanel(); setTimeout(go1, 380); } else go1(); };
 ACT.simuSave = () => { const s = SIM; if (!s) return; s.at = Date.now(); const L = simus().filter(x => x.id !== s.id); L.push(s); saveSimus(L);
   if (!S.envies.some(w => w.pays === s.cc)) { S.envies.push({ id: uid(), pays: s.cc, note: '' }); save(); }
@@ -142,12 +153,14 @@ try { Object.assign(BUD, JSON.parse(localStorage.getItem('escale:budget') || '{}
 /** Estimation par personne pour un pays et une ville, selon le budget cherché. */
 function budEstimate(cc, ll, month) { const pj = pjOf(cc) * (STYLES_SIMU[BUD.style] || STYLES_SIMU.confort).k, sea = seasonOf(cc, month);
   const sub = flightOf(ll, month, cc).v + pj * .45 * sea.k * Math.max(1, BUD.j - 1) + pj * .55 * BUD.j; return Math.round(sub * 1.1); }
-function budgetIdeas(month) { const H = homeOf().cc;
-  return Object.keys(DEST).filter(cc => COUNTRIES[cc] && cc !== H && !RISK.has(cc) && (!cfStyle || DEST[cc].st.includes(cfStyle))).map(cc => {
+/* v2.17 : sans mois choisi, chaque pays est estimé à son meilleur mois (le prochain de sa bonne saison) */
+const bestMonthOf = cc => +nextBest(cc).slice(5, 7);
+function budgetIdeas(month0) { const H = homeOf().cc;
+  return Object.keys(DEST).filter(cc => COUNTRIES[cc] && cc !== H && !RISK.has(cc) && (!cfStyle || DEST[cc].st.includes(cfStyle))).map(cc => { const month = month0 || bestMonthOf(cc);
     const keys = Object.keys(PLACES[cc] || {}).filter(k => !PLACE_DUP.has(k)).slice(0, 12);
     const cities = keys.map(k => ({ n: placeName(k), est: budEstimate(cc, PLACES[cc][k], month) })).filter(x => x.est <= BUD.v).sort((a, b) => a.est - b.est).slice(0, 4);
     const est = cities.length ? cities[0].est : budEstimate(cc, COUNTRIES[cc].ll, month), good = (DEST[cc].mois || []).includes(month);
-    return { cc, est, cities, good, sc: (est <= BUD.v ? 10 : -10) + (good ? 4 : 0) - Math.abs(BUD.v * .8 - est) / Math.max(1, BUD.v) * 6 + (POPULAR.has(cc) ? 1.5 : 0) };
+    return { cc, m: month, est, cities, good, sc: (est <= BUD.v ? 10 : -10) + (good ? 4 : 0) - Math.abs(BUD.v * .8 - est) / Math.max(1, BUD.v) * 6 + (POPULAR.has(cc) ? 1.5 : 0) };
   }).filter(r => r.est <= BUD.v).sort((a, b) => b.sc - a.sc).slice(0, 14);
 }
 function budgetHTML(month) {
@@ -155,10 +168,10 @@ function budgetHTML(month) {
   return `<div class="bud-form"><label class="sm-l">Mon budget par personne<span class="bud-in"><input id="bud-v" inputmode="numeric" value="${BUD.v}"><em>€</em></span></label>
     <label class="sm-l">Durée<span class="bud-in"><input id="bud-j" inputmode="numeric" value="${BUD.j}"><em>jours</em></span></label></div>
    <div class="seg wide sm" id="bud-st">${Object.entries(STYLES_SIMU).map(([k, x]) => `<button type="button" data-v="${k}" class="${BUD.style === k ? 'on' : ''}">${x.n}</button>`).join('')}</div>
-   ${L.length ? `<button class="surp-btn" data-act="surprise" data-m="${month}"><span class="surp-dice">${SV.spark || ''}</span><span><b>Surprends-moi</b><em>Une destination au hasard dans ton budget</em></span></button>` : ''}
-   <div class="cf-list">${L.map(r => `<div class="cf-card bud-card"><button class="cf-h" data-act="simu" data-c="${r.cc}"><span class="cf-flag">${flag(r.cc)}</span><div><b>${esc(COUNTRIES[r.cc].n)}</b><span>À partir de ${fmt(r.est)} par personne${r.good ? ' · bonne saison' : ''}</span></div>${SV.chev}</button>
-     ${r.cities.length ? `<div class="cf-inc bud-cities">${r.cities.map(c => `<button data-act="simu" data-c="${r.cc}" data-v="${esc(c.n)}"><b>${esc(c.n)}</b><em class="num">${fmt(c.est)}</em></button>`).join('')}</div>` : ''}</div>`).join('') || '<p class="small" style="padding:24px 4px">Rien ne rentre dans ce budget pour cette durée. Essaie quelques jours de moins ou le style petit budget.</p>'}</div>
-   <p class="small cf-note">Vol, logement, repas, transports et 10 % d'imprévus compris, depuis ${esc(homeOf().n)}. ${PRIX_NOTE}. Touche un pays ou une ville pour la simulation détaillée.</p>`;
+   ${L.length ? `<button class="surp-btn" data-act="surprise" data-m="${month || 0}"><span class="surp-dice">${SV.spark || ''}</span><span><b>Surprends-moi</b><em>Une destination au hasard dans ton budget</em></span></button>` : ''}
+   <div class="cf-list">${L.map(r => `<div class="cf-card bud-card"><button class="cf-h" data-act="simu" data-c="${r.cc}" data-m="${r.m}"><span class="cf-flag">${flag(r.cc)}</span><div><b>${esc(COUNTRIES[r.cc].n)}</b><span>À partir de ${fmt(r.est)} par personne${month ? (r.good ? ' · bonne saison' : '') : ` · en ${MOIS[r.m - 1]}, meilleure période`}</span></div>${SV.chev}</button>
+     ${r.cities.length ? `<div class="cf-inc bud-cities">${r.cities.map(c => `<button data-act="simu" data-c="${r.cc}" data-m="${r.m}" data-v="${esc(c.n)}"><b>${esc(c.n)}</b><em class="num">${fmt(c.est)}</em></button>`).join('')}</div>` : ''}</div>`).join('') || '<p class="small" style="padding:24px 4px">Rien ne rentre dans ce budget pour cette durée. Essaie quelques jours de moins ou le style petit budget.</p>'}</div>
+   <p class="small cf-note">${month ? '' : 'Chaque pays est estimé à sa meilleure période. Choisis un mois au-dessus pour comparer à la même date. '}Vol, logement, repas, transports et 10 % d'imprévus compris, depuis ${esc(homeOf().n)}. ${PRIX_NOTE}. Touche un pays ou une ville pour la simulation détaillée.</p>`;
 }
 function budgetMount() {
   const sc = $('s-conseil'); if (!sc) return; const v = $('bud-v'), j = $('bud-j'); if (!v) return;

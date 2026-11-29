@@ -3102,3 +3102,60 @@ html,body{overscroll-behavior:none}
 .qopt.on svg{opacity:1}
 .qopts.cur .qopt{font-size:.85rem;min-height:46px;padding:10px 12px}
 .glang{align-self:flex-end;border:1px solid rgba(23,23,23,.14);background:#fff;border-radius:999px;padding:7px 14px;font:600 .8rem var(--ui);color:var(--ink);cursor:pointer;margin-bottom:-6px}
+
+/* v2.17 : couverture automatique, bouton Nouveau voyage en haut */
+.autocv{position:absolute;inset:0;display:block;overflow:hidden;background:linear-gradient(150deg,#264D33 0%,#3F7352 55%,#C99A2E 130%)}
+.autocv.h1{background:linear-gradient(150deg,#1F4E5F 0%,#3E7D8C 55%,#E3B261 130%)}
+.autocv.h2{background:linear-gradient(150deg,#8A3B24 0%,#B8452C 50%,#E9A15B 120%)}
+.autocv.h3{background:linear-gradient(150deg,#3A3F6B 0%,#5D6AA0 55%,#E8C27A 130%)}
+.autocv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:saturate(1.08) contrast(1.04)}
+.autocv::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.42) 100%)}
+.autocv .ac-t{position:absolute;left:12px;right:12px;bottom:10px;z-index:1;color:#fff;text-shadow:0 1px 8px rgba(0,0,0,.35);display:none}
+.autocv:not(:has(img)) .ac-t{display:block}
+.autocv .ac-t b{display:block;font-family:var(--serif,'Playfair Display',serif);font-size:1.25rem;line-height:1.1}
+.autocv .ac-t em{display:block;font-style:normal;font-size:.75rem;opacity:.9;margin-top:2px}
+.ph.auto .add{display:flex;inset:auto 10px 10px auto;left:auto;top:auto;transform:none;padding:6px 10px;gap:6px;border-radius:999px;background:rgba(255,255,255,.88);color:var(--ink);font-size:.72rem;z-index:2}
+.ph.auto .add svg{width:14px;height:14px}
+.vnew{display:flex;align-items:center;gap:14px;width:100%;margin:4px 0 14px;padding:14px 16px;border:0;border-radius:20px;background:var(--green,#264D33);color:#fff;text-align:left;font:inherit;box-shadow:0 14px 26px -18px rgba(38,77,51,.9)}
+.vnew svg{width:22px;height:22px;flex:none;padding:9px;box-sizing:content-box;border-radius:14px;background:rgba(255,255,255,.16)}
+.vnew b{display:block;font-size:1rem}.vnew em{display:block;font-style:normal;font-size:.78rem;opacity:.85;margin-top:2px}
+html[data-theme="dark"] .vnew{background:#2F5C3F}
+.land.pv{fill:#E3EDE5}
+.zone{fill:#6FA882;opacity:.92;pointer-events:none}.zone.c{fill:#264D33}
+/* v2.17 : souvenirs d'un voyage passé, plats à goûter, incontournables par ville */
+.pastlist{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.pastchip{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:999px;background:#EEF4EF;color:#264D33;font-size:.8rem;font-weight:600}
+.pastchip.food{background:#FBEFE2;color:#8A4B0C}.pastchip.more{background:#EEECE6;color:#55574F}
+.pasttiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 8px}
+.pasttile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:14px;border-radius:18px;border:1px solid rgba(0,0,0,.07);background:var(--card,#fff);text-align:left;font:inherit;color:var(--ink)}
+.pasttile i{display:grid;place-items:center;width:34px;height:34px;border-radius:12px;background:#EEF4EF;color:#264D33;margin-bottom:4px}.pasttile i svg{width:18px;height:18px}
+.pasttile b{font-size:.9rem}.pasttile em{font-style:normal;font-size:.75rem;opacity:.7;line-height:1.3}
+.tagf{flex:none;align-self:center;padding:3px 8px;border-radius:999px;background:#FBEFE2;color:#8A4B0C;font-size:.68rem;font-weight:700}
+.prp-more{margin:6px 0 4px;border-radius:16px;background:rgba(0,0,0,.03);padding:2px 12px}
+.prp-more summary{cursor:pointer;padding:10px 0;font-weight:600;font-size:.9rem;list-style:none;display:flex;justify-content:space-between}
+.prp-more summary::-webkit-details-marker{display:none}.prp-more summary i{font-style:normal;opacity:.6}
+.prp-none{margin:6px 0 4px}
+html[data-theme="dark"] .pasttile{background:#161616;border-color:rgba(255,255,255,.1)}
+html[data-theme="dark"] .pastchip{background:#1F2B23;color:#C0DAC9}html[data-theme="dark"] .pastchip.food,html[data-theme="dark"] .tagf{background:#2E2418;color:#E8B98A}
+/* v2.17 : Conseils, filtres plus visibles, mois, plats à goûter */
+.cf-chips-h,.cf-when2 .caps{margin:14px 0 8px;display:flex;align-items:center;gap:6px}.cf-when2 .caps svg{width:14px;height:14px}
+.cf-chips2,.cf-mchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 8px;margin:0 -2px;scroll-snap-type:x proximity}
+.cf-chips2::-webkit-scrollbar,.cf-mchips::-webkit-scrollbar{display:none}
+.cf-chips2 button{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:76px;height:76px;padding:8px 10px;border-radius:20px;border:1.5px solid rgba(23,23,23,.1);background:var(--card,#fff);font:inherit;color:var(--ink);scroll-snap-align:start;transition:transform .15s,border-color .15s,background .15s}
+.cf-chips2 button span{font-size:24px;line-height:1}.cf-chips2 button b{font-size:.75rem;font-weight:600}
+.cf-chips2 button.on{border-color:var(--green,#264D33);background:var(--green,#264D33);color:#fff;transform:translateY(-1px);box-shadow:0 10px 18px -12px rgba(38,77,51,.9)}
+.cf-mchips button{flex:none;padding:9px 13px;border-radius:999px;border:1.5px solid rgba(23,23,23,.1);background:var(--card,#fff);font:600 .8rem var(--ui,inherit);color:var(--ink);scroll-snap-align:start}
+.cf-mchips button.on{border-color:#C99A2E;background:#FBF1DC;color:#7A5410}
+.cf-mrow{display:flex;gap:3px;margin-top:10px}
+.cf-mrow i{flex:1;display:grid;place-items:center;height:18px;border-radius:5px;background:rgba(0,0,0,.05);font-style:normal;font-size:.6rem;font-weight:700;color:rgba(0,0,0,.35)}
+.cf-mrow i.ok{background:#CFE5D5;color:#1F5A37}.cf-mrow i.now{outline:1.5px solid #C99A2E;outline-offset:1px}
+.cf-food{display:grid;gap:8px;margin:0 0 6px}
+.cf-food div{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(0,0,0,.03)}
+.cf-food .tagf{grid-row:span 2}.cf-food b{font-size:.92rem}.cf-food span:not(.tagf){font-size:.8rem;opacity:.75;grid-column:2}
+.cf-cities{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 6px}
+.cf-cities button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px;border-radius:14px;border:1px solid rgba(0,0,0,.08);background:var(--card,#fff);font:inherit;text-align:left;color:var(--ink)}
+.cf-cities b{font-size:.9rem}.cf-cities em{font-style:normal;font-size:.72rem;opacity:.7;line-height:1.3}
+html[data-theme="dark"] .cf-chips2 button,html[data-theme="dark"] .cf-mchips button,html[data-theme="dark"] .cf-cities button{background:#161616;border-color:rgba(255,255,255,.12);color:#ECEBE6}
+html[data-theme="dark"] .cf-chips2 button.on{background:#2F5C3F}html[data-theme="dark"] .cf-mchips button.on{background:#3A2F18;color:#F0D9A6;border-color:#C99A2E}
+html[data-theme="dark"] .cf-mrow i{background:rgba(255,255,255,.06);color:rgba(255,255,255,.4)}html[data-theme="dark"] .cf-mrow i.ok{background:#284434;color:#C0DAC9}
+html[data-theme="dark"] .cf-food div{background:rgba(255,255,255,.04)}

@@ -12,7 +12,7 @@ const COIN_OF = cc => {
 /** pays des voyages déjà commencés (là où tu relèves des défis), du plus récent au plus ancien ; la France par défaut */
 function coinCountries() {
   const now = new Date().toISOString().slice(0, 10);
-  const L = [...new Set(((typeof S !== 'undefined' && S.trips) || []).filter(t => (t.du || t.start_date || '') <= now).sort((a, b) => String(b.du || '').localeCompare(String(a.du || ''))).map(t => t.pays || t.country_code).filter(Boolean))];
+  const L = [...new Set(((typeof S !== 'undefined' && S.trips) || []).filter(t => (t.du || t.start_date || '') <= now).sort((a, b) => String(b.du || '').localeCompare(String(a.du || ''))).flatMap(t => [t.pays || t.country_code, ...(t.pays2 || [])]).filter(Boolean))];
   return L.length ? L.slice(0, 6) : ['FR'];
 }
 const coinAt = (k, list) => COIN_OF(list[(k * 7 + (k >> 2)) % list.length]);

@@ -9,8 +9,20 @@ const NOTE_COL = { jaune: '#FCEFA1', rose: '#F9CFD7', bleu: '#CDE3F5', vert: '#D
 const noteOf = (x, i) => x.w ? x.w : x.k === 'inc' || x.k === 'own' || x.k === 'reco' ? 'note' : 'pen';
 let boardNew = null; // id du point à animer (écriture ou punaise)
 const PEN_SVG = '<svg class="pen" viewBox="0 0 60 60" aria-hidden="true"><g transform="rotate(35 30 30)"><rect x="24" y="2" width="12" height="40" rx="3" fill="#264D33"/><rect x="24" y="2" width="12" height="9" rx="3" fill="#1F3F2A"/><rect x="25" y="40" width="10" height="6" fill="#D9D9D9"/><path d="M26 46h8l-4 9z" fill="#1F3F2A"/></g><path d="M14 54c6-6 12-4 16-10" stroke="#E8C9A8" stroke-width="10" stroke-linecap="round" fill="none" opacity=".95"/></svg>';
+/* v2.17 : un voyage déjà fait n'a pas de checklist « À préparer » : on garde ses souvenirs (ce qu'on a fait et goûté) et des raccourcis utiles */
+function pastHTML(t) {
+  const L = todoOf(t).filter(x => x.ok || x.k === 'inc' || x.k === 'food' || x.k === 'own' || x.k === 'reco'), done = L.filter(x => x.ok);
+  const tiles = [['prep', SV.star, done.length ? 'Ce que j’ai fait' : 'Qu’as-tu fait là-bas ?', done.length ? `${done.length} souvenir${done.length > 1 ? 's' : ''} noté${done.length > 1 ? 's' : ''}` : 'Coche les lieux visités et les plats goûtés'],
+    ['openBook', SV.book || SV.page, 'Écrire le carnet', 'Photos, textes et stickers, jour par jour'],
+    ['addExp', SV.wallet, 'Ajouter des dépenses', 'Pour savoir ce que le voyage a vraiment coûté'],
+    ['recoAdd', SV.pin || SV.star, 'Conseiller une adresse', 'Tes bonnes adresses, pour tes amis']];
+  return `<div class="sec"><h2>Souvenirs du voyage</h2>${done.length ? `<button class="more" data-act="prep" data-trip="${t.id}">Modifier</button>` : ''}</div>
+   ${done.length ? `<div class="pastlist">${done.slice(0, 12).map(x => `<span class="pastchip ${x.k === 'food' ? 'food' : ''}">${x.k === 'food' ? '🍽️' : '📍'} ${esc(x.l)}</span>`).join('')}${done.length > 12 ? `<span class="pastchip more">+${done.length - 12}</span>` : ''}</div>` : ''}
+   <div class="pasttiles">${tiles.map(([a, ic, b, e]) => `<button class="pasttile" data-act="${a}" data-trip="${t.id}"><i>${ic || ''}</i><b>${b}</b><em>${e}</em></button>`).join('')}</div>`;
+}
+ACT.recoAdd = d => { const t = trip(d.trip); if (typeof ACT.recoNew !== 'function' || !t) return; ACT.recoNew(); setTimeout(() => { const i = $('rcPays'); if (i) { i.value = C(t).n; i.dispatchEvent(new Event('input')); i.blur(); } }, 90); };
 function prepHTML(t) {
-  const L = todoOf(t), f = info(t); if (!L.length) return f.futur || f.enCours ? `<div class="sec"><h2>À préparer</h2></div><button class="prep-cta" data-act="prep" data-trip="${t.id}"><i>${SV.star}</i><span><b>Incontournables et checklist</b><em>Les lieux à ne pas rater et ce qu'il faut réserver</em></span>${SV.right}</button>` : '';
+  const L = todoOf(t), f = info(t); if (!f.futur && !f.enCours) return pastHTML(t); if (!L.length) return f.futur || f.enCours ? `<div class="sec"><h2>À préparer</h2></div><button class="prep-cta" data-act="prep" data-trip="${t.id}"><i>${SV.star}</i><span><b>Incontournables et checklist</b><em>Les lieux à ne pas rater et ce qu'il faut réserver</em></span>${SV.right}</button>` : '';
   const done = L.filter(x => x.ok).length, pens = [], notes = [];
   L.forEach((x, i) => (noteOf(x) === 'pen' ? pens : notes).push([x, i]));
   const pen = ([x, i]) => { const fresh = boardNew === x.id && !REDUCED, n = Math.max(8, x.l.length);

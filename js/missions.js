@@ -16,7 +16,7 @@ const leftTxt = m => { const ms = new Date(m.due_at) - Date.now(); if (ms <= 0) 
 function missionHTML(t) {
   const m = todayMission(); if (!m || (t && m.trip_id && m.trip_id !== t.id)) return '';
   return `<section class="mission" id="mission-${m.id}"><div class="ms-h"><span class="ms-ic">📸</span><div><b>Ta mission du jour</b><em class="num" data-due="${m.due_at}">${leftTxt(m)}</em></div></div>
-    <p class="ms-t">${esc(m.txt)}</p><button class="btn full" data-act="missionDo" data-id="${m.id}">Relever avec une photo<i>${SV.cam || SV.arrow}</i></button>
+    <p class="ms-t">${esc(missionText(m))}</p><button class="btn full" data-act="missionDo" data-id="${m.id}">Relever avec une photo<i>${SV.cam || SV.arrow}</i></button>
     <p class="ms-n">La photo ira dans ton journal du jour, et des billes dans ton bocal. <button class="link" data-act="missionsSet">Réglages</button></p></section>`;
 }
 ACT.missionDo = d => { const m = MISSIONS.find(x => x.id === d.id); if (!m) return;
@@ -36,7 +36,7 @@ ACT.missionOpen = async d => { if (!MISSIONS.some(m => m.id === d.id)) await loa
 ACT.missionsSet = () => { const on = !SETTINGS || SETTINGS.missions_on !== false;
   openPanel(`<h2>Missions surprises</h2><p class="small">Pendant un voyage, une mission par jour à une heure surprise entre 10 h et 20 h. Tu as 2 heures pour la relever avec une photo.</p>
    <div class="seg wide" id="ms-on"><button type="button" data-v="1" class="${on ? 'on' : ''}">Activées</button><button type="button" data-v="0" class="${on ? '' : 'on'}">Désactivées</button></div>
-   ${MISSIONS.some(m => m.done_at) ? `<div class="sec"><h2>Missions relevées</h2><span class="small">${MISSIONS.filter(m => m.done_at).length}</span></div><div class="ms-list">${MISSIONS.filter(m => m.done_at).slice(0, 12).map(m => `<p><b>${fd(m.day)}</b> ${esc(m.txt)} <em>${m.late ? '+5' : '+10'}</em></p>`).join('')}</div>` : ''}${CLOSE('Fermer')}`, p => {
+   ${MISSIONS.some(m => m.done_at) ? `<div class="sec"><h2>Missions relevées</h2><span class="small">${MISSIONS.filter(m => m.done_at).length}</span></div><div class="ms-list">${MISSIONS.filter(m => m.done_at).slice(0, 12).map(m => `<p><b>${fd(m.day)}</b> ${esc(missionText(m))} <em>${m.late ? '+5' : '+10'}</em></p>`).join('')}</div>` : ''}${CLOSE('Fermer')}`, p => {
     p.querySelectorAll('#ms-on button').forEach(b => b.onclick = async () => { const v = b.dataset.v === '1'; p.querySelectorAll('#ms-on button').forEach(x => x.classList.toggle('on', x === b));
       const { error } = await sb.from('account_settings').update({ missions_on: v }).eq('user_id', ME.id); if (error) { toast('Réglage non enregistré'); return; } if (SETTINGS) SETTINGS.missions_on = v; toast(v ? 'Missions activées' : 'Missions désactivées'); });
   }, { nofocus: true }); };

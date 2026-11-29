@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Eskalys</title>
+<meta name="description" content="Eskalys, your travel journal: memories, photos and expenses, to keep for yourself or share with your friends.">
+<meta name="theme-color" content="#F4F3EF">
+<meta name="color-scheme" content="light dark">
+<script src="js-en/i18n.js"></script>
+<script src="js-en/theme.js"></script>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Eskalys">
+<meta property="og:title" content="Eskalys, your travel journal">
+<meta property="og:description" content="Memories, photos and budget for each of your trips, in one place. Private by default, to share with your friends.">
+<meta property="og:image" content="https://eskalys.netlify.app/icons/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_GB">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Eskalys">
+<link rel="manifest" href="manifest-en.webmanifest">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/dark.css">
+<link rel="stylesheet" href="css/dark-extra.css">
+</head>
+<body>
+<a class="skip" href="#main" id="skipLink">Skip to content</a>
+<div class="phone" id="phone">
+  <section class="screen" id="s-home" aria-label="Home"></section>
+  <section class="screen" id="s-carnets" hidden aria-label="My trips"></section>
+  <section class="screen" id="s-fil" hidden aria-label="Feed"></section>
+  <section class="screen" id="s-profil" hidden aria-label="Profile"></section>
+  <section class="screen" id="s-ami" hidden aria-label="Member profile"></section>
+  <section class="screen" id="s-journal" hidden aria-label="Journal"></section>
+  <section class="screen" id="s-carte" hidden aria-label="Map"></section>
+  <section class="screen" id="s-conseil" hidden aria-label="Tips"></section>
+  <section class="screen" id="s-monde" hidden aria-label="My trips in numbers"></section>
+  <section class="screen" id="s-carnet" hidden aria-label="Trip"></section>
+  <section class="screen" id="s-depenses" hidden aria-label="Budget"></section>
+  <section class="screen" id="s-ia" hidden aria-label="Assistant">
+    <div class="navrow"><button class="iconbtn" data-act="back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button><button class="link" id="clearChat">Clear</button></div>
+    <h1 class="bigtitle sans">Assistant</h1><p class="caps" style="margin-top:6px">Your trips, your money</p>
+    <div class="scope" id="scope"></div>
+    <div class="chat" id="chat" aria-live="polite"></div>
+  </section>
+  <div class="askbar" id="askbar" hidden>
+    <div class="sugg" id="sugg"></div>
+    <form id="askForm"><label for="askIn" class="sr">Your question</label><input id="askIn" maxlength="500" placeholder="A question about your trips…" autocomplete="off"><button id="askBtn" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></form><p id="aiQuota" class="ai-quota" hidden></p>
+  </div>
+  <div class="dock" id="dock" hidden></div>
+  <nav aria-label="Navigation">
+    <button data-go="home" class="on"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 10.5L12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-5.5a3 3 0 0 0-6 0v5.5H5.5A1.5 1.5 0 0 1 4 19z"/></svg></i><span class="lb">Home</span></button>
+    <button data-go="carnets"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M15.5 8.5l-2.2 4.8-4.8 2.2 2.2-4.8z" fill="currentColor" stroke-linejoin="round"/></svg></i><span class="lb">Trips</span></button>
+    <button data-go="fil"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="3.5"/><circle cx="15.5" cy="9" r="1.6"/><path d="M4 17l5-5.5 4 4 2.5-2.5L20 17"/></svg></i><span class="lb">Posts</span></button>
+    <button data-go="depenses"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 7.5l11-3a1.5 1.5 0 0 1 1.9 1.4V7.5"/><rect x="3.5" y="7.5" width="17" height="12" rx="3"/><path d="M20.5 11.5h-4a1.5 1.5 0 0 0 0 3h4"/></svg></i><span class="lb">Budget</span></button>
+    <button data-go="profil"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c.6-4.4 3.8-7 8-7s7.4 2.6 8 7"/></svg></i><span class="lb">Profile</span></button>
+  </nav>
+  <button class="fab" id="fab" data-act="plusMenu" aria-label="Add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
+  <div class="scrim" id="scrim" hidden></div>
+  <div class="panel" id="panel" role="dialog" aria-modal="true"></div>
+  <div class="gate" id="gate" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="offline-bar" role="status">Offline: you can keep logging your expenses, they’ll be sent when you’re back online.</div>
+  <input type="file" id="file" accept="image/*" hidden>
+  <div class="splash" id="splash"><img src="icons/logo.svg" alt="" width="50" height="81" style="margin-bottom:14px"><span class="brand">Eskalys</span><span class="caps">Your trips, your story</span></div>
+<script src="js-en/opening.js"></script>
+</div>
+<noscript>Eskalys needs JavaScript to work.</noscript>
+<script src="js-en/config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="vendor/gsap.min.js" defer></script>
+<script src="vendor/d3.min.js"></script>
+<script src="vendor/topojson-client.min.js"></script>
+<script src="vendor/jszip.min.js" defer></script>
+<script src="js-en/world.js"></script>
+<script src="js-en/ref.js"></script>
+<script src="js-en/countries-all.js"></script>
+<script src="js-en/places.js"></script>
+<script src="js-en/conseils.js"></script>
+<script src="js-en/conseils-monde.js"></script>
+<script src="js-en/combo.js"></script>
+<script src="js-en/store.js"></script>
+<script src="js-en/ui.js"></script>
+<script src="js-en/conseil-ui.js"></script>
+<script src="js-en/board.js"></script>
+<script src="js-en/scan.js"></script>
+<script src="js-en/missions.js"></script>
+<script src="js-en/monde.js"></script>
+<script src="js-en/prix.js"></script>
+<script src="js-en/conseils-villes.js"></script>
+<script src="js-en/pratique.js"></script>
+<script src="js-en/simu.js"></script>
+<script src="js-en/comptes.js"></script>
+<script src="js-en/stats.js"></script>
+<script src="js-en/stats-pro.js"></script>
+<script src="js-en/pieces.js"></script>
+<script src="js-en/social.js"></script>
+<script src="js-en/recos.js"></script>
+<script src="js-en/parrain.js"></script>
+<script src="js-en/itineraire.js"></script>
+<script src="js-en/defis-plus.js"></script>
+<script src="js-en/deco.js"></script>
+<script src="js-en/journal.js"></script>
+<script src="js-en/carnet-plus.js"></script>
+<script src="js-en/shelf.js"></script>
+<script src="js-en/groupe.js"></script>
+<script src="js-en/cout.js"></script>
+<script src="js-en/passeport.js"></script>
+<script src="js-en/invite.js"></script>
+<script src="js-en/auth.js"></script>
+<script src="js-en/langue.js"></script>
+<script src="js-en/gestes.js"></script>
+<script src="js-en/plus.js"></script>
+<script src="js-en/tour.js"></script>
+<script src="js-en/guide.js"></script>
+<script src="js-en/avis.js"></script>
+<script src="js-en/push.js"></script>
+<script src="js-en/export.js"></script>
+<script src="js-en/pro-limites.js"></script>
+</body>
+</html>

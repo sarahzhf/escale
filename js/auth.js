@@ -82,7 +82,7 @@ function signupForm(prefill = {}) {
       if (!g.querySelector('#su-cgu').checked) return err.textContent = "Tu dois accepter les conditions d'utilisation.";
       const btn = g.querySelector('#su-ok'); busy(btn, true);
       try { sessionStorage.setItem('escale:pending-terms', JSON.stringify({ v: TERMS, age: true })); } catch (_) { }
-      const { data, error } = await sb.auth.signUp({ email: e, password: pw, options: { data: { display_name: n, handle: h }, emailRedirectTo: CONFIRM_URL() } });
+      const { data, error } = await sb.auth.signUp({ email: e, password: pw, options: { data: { display_name: n, handle: h, lang: typeof LANG !== 'undefined' ? LANG : 'fr' }, emailRedirectTo: CONFIRM_URL() } });
       busy(btn, false);
       if (error) return err.textContent = authError(error);
       if (!data.session) return checkEmail(e);
@@ -209,7 +209,9 @@ async function afterLogin(skipMfa) {
   const cache = readCache();
   try { await loadProfile(); }
   catch (e) { if (cache && isNetwork(e)) { PROFILE = cache.PROFILE; SETTINGS = cache.SETTINGS; S.user = (PROFILE.display_name || '').split(' ')[0]; setOnline(false); } else { toast('Connexion au serveur impossible'); return welcome(); } }
+  if (typeof syncLang === 'function' && syncLang(SETTINGS)) return; // langue du compte différente : la page dans la bonne langue prend le relais
   if (!SETTINGS.terms_accepted_at || SETTINGS.terms_version !== TERMS) return termsScreen();
+  if (!offlineStart && typeof needsSignupQuestions === 'function' && needsSignupQuestions()) return signupQuestions();
   if (cache && cache.SNAP) { S = { user: S.user, trips: cache.S.trips, envies: cache.S.envies }; SNAP = cache.SNAP; }
   try { if (cache && hasPending()) await sync(); await loadData(); } catch (e) { if (!cache) { toast('Tes carnets ne peuvent pas être chargés. Vérifie ta connexion.'); } setOnline(!isNetwork(e)); }
   if (!SETTINGS.onboarding_done) return onboarding(0);
@@ -233,6 +235,7 @@ ACT.profile = () => { let ko = 0; try { ko = Math.round((localStorage.getItem(ca
     <button data-act="editProfile">${SV.edit}Modifier mon profil</button>
     <button data-act="setNotifs">${SV.bell}Notifications</button>
     <button data-act="setTheme">${SV.spark}Apparence<span class="small" style="margin-left:auto">${{ auto: 'automatique', light: 'clair', dark: 'sombre' }[themePref()]}</span></button>
+    <button data-act="setLang">${SV.globeS || SV.globe || SV.spark}Langue<span class="small" style="margin-left:auto">${LANG === 'en' ? 'English' : 'Français'}</span></button>
     <button data-act="setPrivacy">${SV.lock}Confidentialité</button>
     <button data-act="setAI">${SV.spark}Assistant IA<span class="small" style="margin-left:auto">${SETTINGS.ai_enabled ? 'activé' : 'désactivé'}</span></button>
     <button data-act="homeSet">${SV.pin}Mon lieu de vie<span class="small" style="margin-left:auto">${esc(homeOf().n)}</span></button>

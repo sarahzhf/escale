@@ -22,7 +22,7 @@ function gmCard(g, compact) {
     return `<div class="gp ${won ? 'won' : ''}"><span class="gp-img">${IMG(e.photo, 'Photo de ' + e.user.display_name)}</span>${won ? '<span class="crown" aria-label="Photo élue">👑</span>' : ''}
       <div class="gp-f"><b>${mine ? 'Toi' : first(e.user.display_name)}</b>${open && !mine ? `<button class="vote ${voted ? 'on' : ''}" data-act="gmVote" data-id="${g.id}" data-u="${e.user.id}" aria-pressed="${voted}">♥ <span class="num">${e.votes}</span></button>` : `<span class="vcount">♥ <span class="num">${e.votes}</span></span>`}</div></div>`; }).join('');
   return `<section class="mission gm" id="gm-${g.id}"><div class="ms-h"><span class="ms-ic">👥</span><div><b>Mission de groupe · ${gmPlace(g)}</b><em class="num" data-gdue="${g.due_at}">${gmLeft(g)}</em></div></div>
-    <p class="ms-t">${esc(g.txt)}</p>
+    <p class="ms-t">${esc(missionText(g))}</p>
     <p class="gm-n">${g.entries.length}/${g.crew} ${g.entries.length > 1 ? 'ont relevé' : 'a relevé'}${g.entries.length > 1 && open ? ' · votez pour la plus belle photo' : ''}</p>
     ${photos ? `<div class="grp-ph">${photos}</div>` : ''}
     ${open && !me ? `<button class="btn full" data-act="gmDo" data-id="${g.id}">Relever avec une photo<i>${SV.cam || SV.arrow}</i></button>` : ''}
@@ -54,7 +54,7 @@ ACT.missionsSet = (d = {}) => {
   const perso = () => { const m = todayMission(), done = MISSIONS.filter(x => x.done_at);
     return `${m ? missionCardOnly(m) : '<p class="small gm-empty">Pas de mission perso en attente. Pendant un voyage, elle arrive à une heure surprise entre 10 h et 20 h.</p>'}
       <div class="seg wide" id="ms-on"><button type="button" data-v="1" class="${on ? 'on' : ''}">Activées</button><button type="button" data-v="0" class="${on ? '' : 'on'}">Désactivées</button></div>
-      ${done.length ? `<div class="sec"><h2>Relevées</h2><span class="small">${done.length}</span></div><div class="ms-list">${done.slice(0, 12).map(x => `<p><b>${fd(x.day)}</b> ${esc(x.txt)} <em>${x.late ? '+5' : '+10'}</em></p>`).join('')}</div>` : ''}`; };
+      ${done.length ? `<div class="sec"><h2>Relevées</h2><span class="small">${done.length}</span></div><div class="ms-list">${done.slice(0, 12).map(x => `<p><b>${fd(x.day)}</b> ${esc(missionText(x))} <em>${x.late ? '+5' : '+10'}</em></p>`).join('')}</div>` : ''}`; };
   const groupe = () => GMS.length ? GMS.map(g => gmCard(g)).join('') : `<p class="small gm-empty">Ajoute tes amis Eskalys à un voyage (dans « Qui part avec toi ? ») : chaque jour, vous recevrez la même mission, puis vous voterez pour la plus belle photo.</p>`;
   openPanel(`<h2>Missions</h2><div class="seg wide" id="ms-tabs" role="tablist"><button type="button" role="tab" data-t="perso" class="${tab === 'perso' ? 'on' : ''}">Perso</button><button type="button" role="tab" data-t="groupe" class="${tab === 'groupe' ? 'on' : ''}">Groupe${GMS.filter(g => !g.closed).length ? ` <span class="ms-dot">${GMS.filter(g => !g.closed).length}</span>` : ''}</button></div>
     <div id="ms-body">${tab === 'perso' ? perso() : groupe()}</div>${CLOSE()}`, p => {
@@ -62,7 +62,7 @@ ACT.missionsSet = (d = {}) => {
     p.querySelectorAll('#ms-on button').forEach(b => b.onclick = async () => { const v = b.dataset.v === '1'; p.querySelectorAll('#ms-on button').forEach(x => x.classList.toggle('on', x === b));
       const { error } = await sb.from('account_settings').update({ missions_on: v }).eq('user_id', ME.id); if (error) { toast('Réglage non enregistré'); return; } if (SETTINGS) SETTINGS.missions_on = v; toast(v ? 'Missions activées' : 'Missions désactivées'); });
   }, { nofocus: true }); };
-const missionCardOnly = m => `<section class="mission"><div class="ms-h"><span class="ms-ic">📸</span><div><b>Ta mission du jour</b><em class="num" data-due="${m.due_at}">${leftTxt(m)}</em></div></div><p class="ms-t">${esc(m.txt)}</p><button class="btn full" data-act="missionDo" data-id="${m.id}">Relever avec une photo<i>${SV.cam || SV.arrow}</i></button></section>`;
+const missionCardOnly = m => `<section class="mission"><div class="ms-h"><span class="ms-ic">📸</span><div><b>Ta mission du jour</b><em class="num" data-due="${m.due_at}">${leftTxt(m)}</em></div></div><p class="ms-t">${esc(missionText(m))}</p><button class="btn full" data-act="missionDo" data-id="${m.id}">Relever avec une photo<i>${SV.cam || SV.arrow}</i></button></section>`;
 
 setInterval(() => document.querySelectorAll('[data-gdue]').forEach(el => { el.textContent = gmLeft({ due_at: el.dataset.gdue }); }), 30000);
 

@@ -1,0 +1,105 @@
+/* Eskalys : questions de bienvenue après la création du compte (langue, comment on nous a connus,
+ * fréquence de voyage, ce qui intéresse, devise principale), choix de la langue dans les réglages,
+ * et bouton Français / English sur l'écran d'accueil. Les réponses restent privées (table signup_answers). */
+'use strict';
+const QZ_KEY = 'escale:signup-q';
+const QZ = {
+  source: [['tiktok', 'TikTok'], ['instagram', 'Instagram'], ['ami', 'A friend or family member'], ['youtube', 'YouTube'], ['recherche', 'Google or a search engine'], ['store', 'App Store or Google Play'], ['autre', 'Other']],
+  frequency: [['moins1', 'Less than once a year'], ['1', 'Once a year'], ['2-3', '2 to 3 times a year'], ['4plus', '4 times a year or more']],
+  interests: [['souvenirs', 'Keeping my travel memories'], ['budget', 'Tracking my budget'], ['partage', 'Sharing with my friends'], ['defis', 'Photo challenges'], ['preparer', 'Planning my next trips']],
+  currency: ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'MAD', 'DZD', 'TND', 'XOF'],
+};
+const qzLoad = () => { try { return JSON.parse(sessionStorage.getItem(QZ_KEY) || '{}'); } catch (_) { return {}; } };
+const qzSave = a => { try { sessionStorage.setItem(QZ_KEY, JSON.stringify(a)); } catch (_) { } };
+/** Faut-il poser les questions de bienvenue ? (une seule fois par compte) */
+const needsSignupQuestions = () => SETTINGS && !SETTINGS.signup_done;
+
+function signupQuestions(step) {
+  const A = qzLoad();
+  // la langue est la première question ; si elle est déjà choisie (y compris avant un changement de page), on passe à la suite
+  if (step == null) step = SETTINGS.lang ? 1 : 0;
+  const N = 5, dots = `<div class="sdots">${Array.from({ length: N }, (_, k) => `<i class="${k === step ? 'on' : ''}"></i>`).join('')}</div>`;
+  const back = step > 1 ? `<button class="gback" id="qz-back" aria-label="Back">${SV.back}</button>` : '';
+  const opt = (k, l, on, multi) => `<button type="button" class="qopt${on ? ' on' : ''}" data-v="${esc(k)}" ${multi ? `aria-pressed="${on}"` : `role="radio" aria-checked="${on}"`}><span>${l}</span>${SV.check}</button>`;
+  let body = '';
+  if (step === 0) body = `<h2>Choose your language</h2><p class="gtext">Choisis ta langue. You can change it at any time in the settings.</p>
+    <div class="qopts" role="radiogroup"><button type="button" class="qopt big" data-lang="fr"><span>Français</span>${SV.check}</button><button type="button" class="qopt big" data-lang="en"><span>English</span>${SV.check}</button></div>`;
+  if (step === 1) body = `<h2>How did you hear about Eskalys?</h2><p class="gtext">It helps us know where to talk about the app.</p>
+    <div class="qopts" role="radiogroup">${QZ.source.map(([k, l]) => opt(k, l, A.source === k)).join('')}</div>
+    <label class="fld" id="qz-other" ${A.source === 'autre' ? '' : 'hidden'}><span>Tell us where</span><input id="qz-detail" maxlength="80" value="${esc(A.source_detail || '')}" placeholder="E.g. an article, a fair, a podcast"></label>`;
+  if (step === 2) body = `<h2>Do you travel often?</h2><p class="gtext">On average, how many trips do you take a year?</p>
+    <div class="qopts" role="radiogroup">${QZ.frequency.map(([k, l]) => opt(k, l, A.frequency === k)).join('')}</div>`;
+  if (step === 3) body = `<h2>What interests you in Eskalys?</h2><p class="gtext">Pick everything that appeals to you.</p>
+    <div class="qopts">${QZ.interests.map(([k, l]) => opt(k, l, (A.interests || []).includes(k), true)).join('')}</div>`;
+  if (step === 4) {
+    const all = (() => { try { return Intl.supportedValuesOf('currency'); } catch (_) { return []; } })();
+    const dn = (() => { try { return new Intl.DisplayNames([LANG === 'en' ? 'en' : 'fr'], { type: 'currency' }); } catch (_) { return null; } })();
+    const nm = c => { const n = dn && dn.of(c); return n && n !== c ? `${c} · ${n}` : c; };
+    const other = A.currency && !QZ.currency.includes(A.currency) ? A.currency : '';
+    body = `<h2>What’s your main currency?</h2><p class="gtext">The currency you use day to day, at home.</p>
+      <div class="qopts cur">${QZ.currency.map(c => opt(c, nm(c), A.currency === c)).join('')}</div>
+      ${all.length ? `<label class="fld"><span>Another currency</span><select id="qz-cur"><option value="">Choose from the list</option>${all.filter(c => !QZ.currency.includes(c)).map(c => `<option value="${c}"${c === other ? ' selected' : ''}>${esc(nm(c))}</option>`).join('')}</select></label>` : ''}`;
+  }
+  const last = step === N - 1;
+  showGate(`${back}${dots}${body}<p class="gerr" id="qz-err" role="alert"></p>${step ? `<button class="gbtn primary" id="qz-ok">${last ? 'Let’s go' : 'Continue'}</button>` : ''}`, g => {
+    const err = g.querySelector('#qz-err'), ok = g.querySelector('#qz-ok');
+    const b = g.querySelector('#qz-back'); if (b) b.onclick = () => signupQuestions(step - 1);
+    // étape 0 : langue, enregistrée tout de suite (et la page change si besoin)
+    g.querySelectorAll('[data-lang]').forEach(x => x.onclick = async () => {
+      const l = x.dataset.lang; g.querySelectorAll('[data-lang]').forEach(y => y.classList.toggle('on', y === x));
+      try { const { error } = await sb.from('account_settings').update({ lang: l }).eq('user_id', ME.id); if (error) throw error; SETTINGS.lang = l; writeCache(); sb.auth.updateUser({ data: { lang: l } }).catch(() => { }); }
+      catch (e) { err.textContent = errMsg(e); return; }
+      if (l !== LANG) { setLang(l); return; } // la page anglaise (ou française) reprend à la question suivante
+      setLang(l, true); signupQuestions(1);
+    });
+    const pick = (field, multi) => g.querySelectorAll('.qopts [data-v]').forEach(x => x.onclick = () => {
+      const v = x.dataset.v;
+      if (multi) { const L = new Set(A[field] || []); L.has(v) ? L.delete(v) : L.add(v); A[field] = [...L]; x.classList.toggle('on', L.has(v)); x.setAttribute('aria-pressed', L.has(v)); }
+      else { A[field] = v; g.querySelectorAll('.qopts [data-v]').forEach(y => { y.classList.toggle('on', y === x); y.setAttribute('aria-checked', y === x); }); }
+      if (field === 'source') { const o = g.querySelector('#qz-other'); o.hidden = v !== 'autre'; if (v === 'autre') g.querySelector('#qz-detail').focus(); }
+      if (field === 'currency') { const s = g.querySelector('#qz-cur'); if (s) s.value = ''; }
+      err.textContent = ''; qzSave(A);
+    });
+    if (step === 1) pick('source'); if (step === 2) pick('frequency'); if (step === 3) pick('interests', true); if (step === 4) pick('currency');
+    const sel = g.querySelector('#qz-cur'); if (sel) sel.onchange = () => { if (sel.value) { A.currency = sel.value; g.querySelectorAll('.qopts [data-v]').forEach(y => { y.classList.remove('on'); y.setAttribute('aria-checked', false); }); qzSave(A); err.textContent = ''; } };
+    if (!ok) return;
+    ok.onclick = async () => {
+      if (step === 1) { if (!A.source) return err.textContent = 'Choose an answer to continue.'; A.source_detail = A.source === 'autre' ? g.querySelector('#qz-detail').value.trim().slice(0, 80) : ''; if (A.source === 'autre' && !A.source_detail) return err.textContent = 'Tell us where you heard about Eskalys.'; qzSave(A); }
+      if (step === 2 && !A.frequency) return err.textContent = 'Choose an answer to continue.';
+      if (step === 3 && !(A.interests || []).length) return err.textContent = 'Choose at least one answer.';
+      if (step === 4 && !A.currency) return err.textContent = 'Choose your main currency.';
+      if (!last) return signupQuestions(step + 1);
+      busy(ok, true);
+      try {
+        const row = { user_id: ME.id, lang: SETTINGS.lang || LANG, source: A.source, source_detail: A.source_detail || null, frequency: A.frequency, interests: A.interests, currency: A.currency };
+        const { error } = await sb.from('signup_answers').upsert(row); if (error) throw error;
+        const r2 = await sb.from('account_settings').update({ signup_done: true }).eq('user_id', ME.id); if (r2.error) throw r2.error;
+        SETTINGS.signup_done = true; writeCache(); try { sessionStorage.removeItem(QZ_KEY); } catch (_) { }
+        busy(ok, false); afterLogin(true);
+      } catch (e) { busy(ok, false); err.textContent = isNetwork(e) ? 'No internet connection.' : errMsg(e); }
+    };
+  });
+}
+
+/* ---------- réglages : langue de l'appli ---------- */
+ACT.setLang = () => openPanel(`<h2>Language</h2><p class="small">Langue. The whole app switches to the chosen language, on this phone and your other devices.</p>
+  <div class="qopts" role="radiogroup"><button type="button" class="qopt${LANG === 'fr' ? ' on' : ''}" data-lang="fr" role="radio" aria-checked="${LANG === 'fr'}"><span>Français</span>${SV.check}</button><button type="button" class="qopt${LANG === 'en' ? ' on' : ''}" data-lang="en" role="radio" aria-checked="${LANG === 'en'}"><span>English</span>${SV.check}</button></div>${CLOSE()}`, p => {
+  p.querySelectorAll('[data-lang]').forEach(b => b.onclick = async () => {
+    const l = b.dataset.lang; if (l === LANG) { closePanel(); return; }
+    try { if (ME) { const { error } = await sb.from('account_settings').update({ lang: l }).eq('user_id', ME.id); if (error) throw error; if (SETTINGS) SETTINGS.lang = l; writeCache(); sb.auth.updateUser({ data: { lang: l } }).catch(() => { }); } }
+    catch (e) { toast(isNetwork(e) ? 'No internet connection.' : errMsg(e)); return; }
+    setLang(l);
+  });
+});
+
+/* ---------- écran d'accueil : bouton Français / English avant la connexion ---------- */
+function addLangBtn(g) {
+  if (!g || g.hidden || g.querySelector('.glang') || ME) return;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'glang';
+  b.textContent = LANG === 'en' ? 'Français' : 'English';
+  b.setAttribute('aria-label', LANG === 'en' ? 'Passer l’appli en français' : 'Switch the app to English');
+  b.onclick = () => setLang(LANG === 'en' ? 'fr' : 'en');
+  (g.querySelector('.gwrapx') || g).prepend(b);
+}
+{ const sg = showGate; showGate = (html, mount) => sg(html, g => { addLangBtn(g); if (mount) mount(g); }); }
+addLangBtn($('gate')); // écran déjà affiché avant le chargement de ce fichier

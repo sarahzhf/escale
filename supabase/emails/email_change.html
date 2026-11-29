@@ -1,0 +1,17 @@
+<!-- Eskalys : modèle d'e-mail « email_change », bilingue. Sujet conseillé : Confirme ta nouvelle adresse / Confirm your new address
+     Supabase > Authentication > Emails. Le texte suit la langue enregistrée dans le compte (user_metadata.lang). -->
+<div style="background:#F4F3EF;padding:32px 16px;font-family:-apple-system,Segoe UI,Inter,Arial,sans-serif">
+<div style="max-width:480px;margin:0 auto;background:#fff;border-radius:20px;padding:32px 28px">
+  <p style="font-family:Georgia,serif;font-size:20px;color:#264D33;margin:0 0 22px">Eskalys</p>
+{{ if eq .Data.lang "en" }}
+  <h1 style="font-family:Georgia,serif;font-weight:500;font-size:26px;color:#20243A;margin:0 0 14px">New email address</h1>
+  <p style="font-size:15px;line-height:1.55;color:#3a3f52;margin:0 0 24px">Confirm that you want to use this address for your Eskalys account.</p>
+  <p style="margin:0 0 28px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#264D33;color:#fff;text-decoration:none;font-weight:600;padding:14px 26px;border-radius:14px">Confirm the new address</a></p>
+  <p style="font-size:13px;line-height:1.5;color:#7a7f8f;margin:0">If you didn't ask for this, write to us by replying to this email.</p>
+{{ else }}
+  <h1 style="font-family:Georgia,serif;font-weight:500;font-size:26px;color:#20243A;margin:0 0 14px">Nouvelle adresse e-mail</h1>
+  <p style="font-size:15px;line-height:1.55;color:#3a3f52;margin:0 0 24px">Confirme que tu veux utiliser cette adresse pour ton compte Eskalys.</p>
+  <p style="margin:0 0 28px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#264D33;color:#fff;text-decoration:none;font-weight:600;padding:14px 26px;border-radius:14px">Confirmer la nouvelle adresse</a></p>
+  <p style="font-size:13px;line-height:1.5;color:#7a7f8f;margin:0">Si tu n'as rien demandé, écris-nous en répondant à cet e-mail.</p>
+{{ end }}
+</div></div>

@@ -33,7 +33,7 @@ function travelProfile() {
   const past = S.trips.filter(t => !info(t).futur), st = {}, by = {}, vols = [];
   past.forEach(t => { const D0 = DEST[t.pays]; if (!D0) return; D0.st.forEach((k, i) => { st[k] = (st[k] || 0) + (i < 2 ? 2 : 1); (by[k] = by[k] || new Set()).add(t.pays); }); vols.push(flightH(t.pays)); });
   S.envies.forEach(w => { const D0 = DEST[w.pays]; if (D0) D0.st.forEach(k => st[k] = (st[k] || 0) + 1); });
-  const seen = new Set(S.trips.map(t => t.pays)), conts = new Set([...seen].map(k => CONT[k]).filter(Boolean));
+  const seen = new Set(S.trips.flatMap(paysOf)), conts = new Set([...seen].map(k => CONT[k]).filter(Boolean));
   return { n: past.length, st, by, styles: Object.entries(st).sort((a, b) => b[1] - a[1]).map(([k]) => k), vol: vols.length ? Math.max(...vols) : null, seen, conts };
 }
 /** Pays recommandés pour un onglet, avec les raisons, propres à l'historique. */
@@ -61,10 +61,23 @@ function recommend(P, mode) {
     return { cc, d, sc, vol, why: why.slice(0, 3), wish: wish.has(cc) };
   }).sort((a, b) => b.sc - a.sc);
 }
+/* v2.17 : un pays déjà visité revient avec les villes et régions qu'il reste à découvrir */
+function cityRecos(P) {
+  const now = cfMonth || D(TODAY).getMonth() + 1, home = homeOf().cc;
+  return [...P.seen].filter(cc => cc !== home && DEST[cc] && COUNTRIES[cc] && !RISK.has(cc) && (!cfStyle || DEST[cc].st.includes(cfStyle))).map(cc => {
+    const vis = new Set(S.trips.filter(t => paysOf(t).includes(cc)).flatMap(t => [...String(t.ville || '').split(','), ...(t.lieux || [])].map(x => norm(String(x).trim()))));
+    const L = placesOf(cc).filter(n => !vis.has(norm(n)) && typeof cityIncOnly === 'function' && cityIncOnly(cc, n).length);
+    if (!L.length) return null; const good = (DEST[cc].mois || []).includes(now), done = [...vis].filter(Boolean).length;
+    return { cc, d: DEST[cc], city: true, cities: L.slice(0, 4), vol: flightH(cc), sc: 4 + (good ? 3 : 0) + (P.st && DEST[cc].st.some(k => P.st[k]) ? 1 : 0), wish: false,
+      why: [`You already know ${COUNTRIES[cc].n}, still to discover: ${andList(L.slice(0, 2))}`, ...(good ? [cfMonth ? `Good season in ${MOIS[cfMonth - 1]}` : 'It\'s the right season'] : [])] };
+  }).filter(Boolean).sort((a, b) => b.sc - a.sc);
+}
 function cfCard(r, i, first) { const c = COUNTRIES[r.cc], inc = (INC[r.cc] || []).slice(0, 3);
-  return `<button class="cf-card ${first ? 'first' : ''}" data-act="cfOpen" data-c="${r.cc}"><div class="cf-h"><span class="cf-flag">${flag(r.cc)}</span><div><b>${esc(c.n)}</b><span>${volTxt(r.vol)}${r.d.mois.length ? ` · ${esc(moisTxt(r.d.mois))}` : ''}</span></div>${first ? `<em class="cf-best">${cfTab === 'toi' ? 'For you' : 'To discover'}</em>` : SV.chev}</div>
+  return `<button class="cf-card ${first ? 'first' : ''}" data-act="cfOpen" data-c="${r.cc}"><div class="cf-h"><span class="cf-flag">${flag(r.cc)}</span><div><b>${esc(c.n)}</b><span>${volTxt(r.vol)}${r.d.mois.length ? ` · ${esc(moisTxt(r.d.mois))}` : ''}</span></div>${r.city ? '<em class="cf-best cf-more">More cities</em>' : first ? `<em class="cf-best">${cfTab === 'toi' ? 'For you' : 'To discover'}</em>` : SV.chev}</div>
     ${r.why.length ? `<ul class="cf-why">${r.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
-    ${inc.length ? `<div class="cf-inc">${inc.map(([n]) => `<span>${esc(n)}</span>`).join('')}</div>` : ''}</button>`; }
+    ${r.city ? `<div class="cf-inc">${r.cities.map(n => `<span>${esc(n)}</span>`).join('')}</div>` : inc.length ? `<div class="cf-inc">${inc.map(([n]) => `<span>${esc(n)}</span>`).join('')}</div>` : ''}${cfMonths(r.d.mois)}</button>`; }
+/* les 12 mois en un coup d'œil : les bons mois en vert, le mois choisi entouré */
+const cfMonths = L => `<span class="cf-mrow" aria-hidden="true">${MOIS.map((m, i) => `<i class="${(L || []).includes(i + 1) ? 'ok' : ''} ${(cfMonth || D(TODAY).getMonth() + 1) === i + 1 ? 'now' : ''}">${m[0].toUpperCase()}</i>`).join('')}</span>`;
 function renderConseil() {
   const sc = $('s-conseil'), P = travelProfile(), y = sc.scrollTop;
   const chips = [[null, 'All'], ...['plage', 'culture', 'nature', 'gastronomie', 'ville', 'aventure', 'iles', 'desert', 'roadtrip', 'fete'].map(k => [k, `${STYLE_ICO[k]} ${STYLE_N[k][0].toUpperCase() + STYLE_N[k].slice(1)}`])];
@@ -75,32 +88,35 @@ function renderConseil() {
     : P.n ? (cfTab === 'toi' ? `Based on your ${P.n} trip${P.n !== 1 ? 's' : ''}, you mostly love ${andList(P.styles.slice(0, 2).map(k => STYLE_A[k]))}. Here are countries you haven’t been to yet that suit you.` : 'Countries that break your habits: another continent, other landscapes, other ways of travelling.')
     : 'Log your past trips for tailored tips. Meanwhile, here are this season’s destinations.';
   let body;
-  if (cfTab === 'budget') body = budgetHTML(cfMonth || (D(TODAY).getMonth() + 1) % 12 + 1);
+  if (cfTab === 'budget') body = budgetHTML(cfMonth);
   else if (cfTab === 'pres') body = presHTML();
   else if (cfTab === 'tous') {
-    const q = norm(cfQ), L = Object.keys(DEST).filter(cc => COUNTRIES[cc] && (!cfStyle || DEST[cc].st.includes(cfStyle)) && (!q || norm(COUNTRIES[cc].n).includes(q))).sort((a, b) => COUNTRIES[a].n.localeCompare(COUNTRIES[b].n, 'en'));
+    const q = norm(cfQ), L = Object.keys(DEST).filter(cc => COUNTRIES[cc] && (!cfStyle || DEST[cc].st.includes(cfStyle)) && (!cfMonth || (DEST[cc].mois || []).includes(cfMonth)) && (!q || norm(COUNTRIES[cc].n).includes(q))).sort((a, b) => COUNTRIES[a].n.localeCompare(COUNTRIES[b].n, 'en'));
     let letter = ''; body = L.map(cc => { const l = norm(COUNTRIES[cc].n)[0].toUpperCase(), h = l !== letter ? `<p class="caps cf-letter">${letter = l}</p>` : '';
       return `${h}<button class="cf-row" data-act="cfOpen" data-c="${cc}">${flag(cc)}<span><b>${esc(COUNTRIES[cc].n)}</b><em>${DEST[cc].st.slice(0, 3).map(k => STYLE_N[k]).join(', ')}</em></span>${cc === home.cc ? '<i class="cf-seen">Home</i>' : P.seen.has(cc) ? '<i class="cf-seen">Visited</i>' : RISK.has(cc) ? '<i class="cf-risk">Caution</i>' : ''}${SV.chev}</button>`; }).join('') || '<p class="small" style="padding:20px 4px">No country matches.</p>';
   } else {
     const L = recommend(P, cfTab).slice(0, 8);
+    if (cfTab === 'toi') { const C2 = cityRecos(P).slice(0, 3); C2.forEach((r, k) => L.splice(Math.min(L.length, 2 + k * 2), 0, r)); }
     body = L.map((r, i) => cfCard(r, i, i === 0)).join('') || `<p class="small" style="padding:30px 4px">No destination for this style. Try another filter.</p>`;
   }
   sc.innerHTML = `<div class="vtop"><button class="iconbtn" data-act="back" aria-label="Back">${SV.back}</button><h1>Tips</h1><div class="r"></div></div>
    <div class="seg wide cf-tabs">${[['toi', 'For you'], ['decouverte', 'Something different'], ['budget', 'My budget'], ['pres', 'Near me'], ['tous', 'All countries']].map(([k, n]) => `<button class="${cfTab === k ? 'on' : ''}" data-act="cfTab" data-k="${k}">${n}</button>`).join('')}</div>
    <div class="cf-intro"><i>${SV.spark}</i><p>${esc(intro)}</p></div>
    ${simus().length ? `<button class="cf-simus" data-act="simuList">${SV.wallet || SV.star}<span><b>My simulations</b><em>${simus().length} trip${simus().length !== 1 ? 's' : ''} simulated</em></span>${SV.chev}</button>` : ''}
-   ${cfTab !== 'tous' && cfTab !== 'pres' ? `<label class="cf-when">${SV.clock || ''}<span>When?</span><select id="cf-m" aria-label="Month of the trip"><option value="">${cfTab === 'budget' ? 'Next month' : 'Now'}</option>${MOIS.map((m, i) => `<option value="${i + 1}" ${cfMonth === i + 1 ? 'selected' : ''}>${m[0].toUpperCase() + m.slice(1)}</option>`).join('')}</select></label>` : ''}
+   ${cfTab !== 'pres' ? `<div class="cf-when2"><p class="caps">${SV.clock || ''}When to go?</p><div class="cf-mchips" role="radiogroup" aria-label="Month of the trip"><button class="${cfMonth ? '' : 'on'}" data-act="cfMonth" data-m="">${cfTab === 'budget' ? 'Best month' : 'Soon'}</button>${MOIS.map((m, i) => `<button class="${cfMonth === i + 1 ? 'on' : ''}" data-act="cfMonth" data-m="${i + 1}">${(x => x[0].toUpperCase() + x.slice(1))(new Date(2026, i, 1).toLocaleDateString(typeof LANG !== 'undefined' && LANG === 'en' ? 'en-GB' : 'en-GB', { month: 'short' }))}</button>`).join('')}</div></div>` : ''}
    ${cfTab === 'tous' ? `<label class="cf-search">${SV.search}<input id="cf-q" type="search" placeholder="Search for a country" value="${esc(cfQ)}" autocomplete="off"></label>` : ''}
-   ${cfTab === 'pres' ? '' : `<div class="cf-chips">${chips.map(([k, n]) => `<button class="pill ${cfStyle === k ? 'on' : ''}" data-act="cfStyle" data-k="${k || ''}">${n}</button>`).join('')}</div>`}
+   ${cfTab === 'pres' ? '' : `<p class="caps cf-chips-h">What you're looking for</p><div class="cf-chips2">${chips.map(([k, n]) => `<button class="${cfStyle === k ? 'on' : ''}" data-act="cfStyle" data-k="${k || ''}"><span>${k ? STYLE_ICO[k] : '✨'}</span><b>${k ? STYLE_N[k][0].toUpperCase() + STYLE_N[k].slice(1) : 'All'}</b></button>`).join('')}</div>`}
    ${cfTab === 'budget' ? body : `<div class="cf-list">${body}</div>`}
    <p class="small cf-note">Flight time estimated from ${esc(homeOf().n)}. The tips are worked out on your phone from your journals.</p>`;
-  const cm = $('cf-m'); if (cm) cm.onchange = () => { cfMonth = +cm.value || null; renderConseil(); };
+  const mc = sc.querySelector('.cf-mchips .on'); if (mc && mc.scrollIntoView && cfMonth) mc.scrollIntoView({ block: 'nearest', inline: 'center' });
+  const ch = sc.querySelector('.cf-chips2 .on'); if (ch && ch.scrollIntoView && cfStyle) ch.scrollIntoView({ block: 'nearest', inline: 'center' });
   if (cfTab === 'budget') budgetMount();
   const qi = $('cf-q'); if (qi) qi.oninput = () => { cfQ = qi.value; const pos = qi.selectionStart; renderConseil(); const n = $('cf-q'); n.focus(); n.setSelectionRange(pos, pos); };
   sc.scrollTop = y;
 }
 SCREENS.conseil = renderConseil;
 ACT.cfStyle = d => { cfStyle = d.k || null; renderConseil(); };
+ACT.cfMonth = d => { cfMonth = +d.m || null; renderConseil(); };
 ACT.cfTab = d => { cfTab = d.k; $('s-conseil').scrollTop = 0; renderConseil(); };
 ACT.cfWish = d => { if (!COUNTRIES[d.c] || S.envies.some(w => w.pays === d.c)) return; S.envies.push({ id: uid(), pays: d.c, note: '' }); save(); toast(`${COUNTRIES[d.c].n} added to your wish list`); const b = document.querySelector('#panel [data-act="cfWish"]'); if (b) { b.outerHTML = `<span class="small cf-inwish">${SV.heart}In your wish list</span>`; } if (current === 'conseil') renderConseil(); };
 ACT.cfTrip = d => { closePanel(); setTimeout(() => { tripSheet(); setTimeout(() => { const i = $('f-pays'); if (i) { i.value = COUNTRIES[d.c].n; i.dispatchEvent(new Event('input')); i.blur(); } }, 80); }, 360); };
@@ -116,6 +132,9 @@ ACT.cfOpen = d => { const cc = d.c, c = COUNTRIES[cc], D0 = DEST[cc], inc = INC[
     <div class="cf-months">${MOIS.map((m, i) => `<span class="${D0.mois.includes(i + 1) ? 'ok' : ''} ${i + 1 === now ? 'now' : ''}" title="${m}">${m[0].toUpperCase()}</span>`).join('')}</div>
     <p class="small">Best time: ${esc(moisTxt(D0.mois))}${D0.mois.includes(now) ? '. It’s the right time.' : '.'}</p>
     ${inc.length ? `<div class="sec"><h2>The must-sees</h2></div><div class="cf-incl">${inc.map(([n, dsc, r]) => `<div><b>${esc(n)}</b>${dsc ? `<span>${esc(dsc)}</span>` : ''}${r ? '<em class="tagr">Book ahead</em>' : ''}</div>`).join('')}</div>` : ''}
+    ${typeof foodOf === 'function' && foodOf(cc).length ? `<div class="sec"><h2>To taste</h2></div><div class="cf-food">${foodOf(cc).map(x => `<div><span class="tagf">${esc(x.tl)}</span><b>${esc(x.n)}</b><span>${esc(x.d)}</span></div>`).join('')}</div>` : ''}
+    ${(() => { const vis = new Set(S.trips.filter(t => paysOf(t).includes(cc)).flatMap(t => String(t.ville || '').split(',').map(x => norm(x.trim())))), L = placesOf(cc).filter(n => !vis.has(norm(n)) && typeof cityIncOnly === 'function' && cityIncOnly(cc, n).length).slice(0, 8);
+      return L.length ? `<div class="sec"><h2>${P.seen.has(cc) ? 'What you haven\'t done yet' : 'Cities and regions'}</h2></div><div class="cf-cities">${L.map(n => `<button data-act="simu" data-c="${cc}" data-v="${esc(n)}"><b>${esc(n)}</b><em>${esc(cityIncOnly(cc, n).slice(0, 2).map(x => x[0]).join(' · '))}</em></button>`).join('')}</div>` : ''; })()}
     <div class="sec"><h2>Entering the country</h2></div>
     <div class="ip-slot" data-c="${cc}"></div>
     <div class="sec"><h2>Good to know</h2></div>

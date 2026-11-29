@@ -106,7 +106,7 @@ function openBook(book, start = 0) {
       <div class="bk-spread"><div class="bk-pg l" id="bkL"></div><div class="bk-pg r" id="bkR"></div><div class="bk-gutter"></div>
         <div class="bk-shade" id="bkShade"></div><div class="bk-stk" id="bkStk"></div><div class="bk-leaf" id="bkLeaf"></div></div>
       ${col.m === 'B' ? `<span class="bk-clip cl">${clipSVG}</span><span class="bk-clip cr">${clipSVG}</span>` : ''}
-      <div class="bk-cover" id="bkCover"><div class="front"><span class="hinge"></span><span class="emboss">${esc(book.title)}</span></div><div class="back"><div class="bk-pg l bp">${pageHTML(book, book.spreads[BK.i], 'l')}</div></div></div>
+      <div class="bk-cover" id="bkCover"><div class="front"><span class="hinge"></span><span class="emboss">${esc(book.title)}</span>${BK_LOGO.replace('bk-logo', 'bk-logo on')}</div><div class="back"><div class="bk-pg l bp">${pageHTML(book, book.spreads[BK.i], 'l')}</div></div></div>
     </div></div>
     <div class="bk-bot" id="bkBot"></div>`;
   bkSize(); bkRender();
@@ -144,7 +144,15 @@ function bkBar() {
       : `<div class="bk-tools wide"><button data-act="bkText">${SV.edit || ''}<span>Texte</span></button><button data-act="bkStyle"><b class="aa">Aa</b><span>Style</span></button><button data-act="bkPhoto">${SV.cam}<span>Photo</span></button><button data-act="bkStickers">${SV.smile || '☺'}<span>Sticker</span></button><button data-act="bkEdit" class="ok"><span>Terminé</span></button></div><p class="bk-hint">Touche la page pour écrire où tu veux. Glisse une photo ou un sticker pour le placer, pince pour l'agrandir ou le tourner.</p>`)
     : `<div class="bk-nav"><button class="bk-ic" data-act="bkPrev" aria-label="Page précédente" ${BK.i || BK.zoom === 'r' ? '' : 'disabled'}>${SV.back}</button><div class="bk-dots">${BK.book.spreads.map((_, k) => `<i class="${k === BK.i ? 'on' : ''}"></i>`).join('')}</div>${zoomBtn}<button class="bk-ic" data-act="bkNext" aria-label="Page suivante" ${BK.i < n - 1 || BK.zoom === 'l' ? '' : 'disabled'}>${SV.right}</button></div>${BK.zoom || BK.wide ? '' : `<p class="bk-hint">${BK.book.own ? 'Touche une page pour la voir de plus près, le crayon pour la modifier.' : 'Touche une page pour la lire, en dehors pour refermer le carnet.'}</p>`}`;
 }
-function closeBook() { const el = $('book'); if (el) { el.classList.add('closing'); setTimeout(() => { el.classList.remove('closing'); if (BK) return; /* un autre carnet a été ouvert entre-temps */ el.hidden = true; el.innerHTML = ''; }, reduced() ? 0 : 280); } BK = null; }
+/* v2.17 : à la fermeture, la couverture se referme et le logo Eskalys doré apparaît sur le cuir */
+const BK_LOGO = '<span class="bk-logo" aria-hidden="true"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="22" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="30" cy="30" r="17" fill="none" stroke="currentColor" stroke-width=".9" stroke-dasharray="2 2.4"/><path d="M19 32l23-9-6 17-4-6-6 3 1-5z" fill="currentColor"/></svg><b>Eskalys</b></span>';
+function closeBook() { const el = $('book'); if (!el) { BK = null; return; }
+  const bk = $('bkBook'), anim = !reduced() && bk && !el.hidden && !bk.querySelector('.bk-cover');
+  if (anim) { if (BK) { BK.zoom = null; bkApplyZoom(); }
+    bk.insertAdjacentHTML('beforeend', `<div class="bk-cover shut"><div class="front"><span class="hinge"></span>${BK_LOGO}</div><div class="back"></div></div>`);
+    void bk.offsetWidth; requestAnimationFrame(() => { bk.style.transition = 'transform 1s cubic-bezier(.5,.05,.25,1)'; bk.style.setProperty('--zx', '-25%'); bk.classList.add('closing2'); });
+    BK = null; setTimeout(() => { if (BK) return; el.classList.add('closing'); setTimeout(() => { el.classList.remove('closing'); if (BK) return; el.hidden = true; el.innerHTML = ''; }, 280); }, 1750); return; }
+  el.classList.add('closing'); setTimeout(() => { el.classList.remove('closing'); if (BK) return; /* un autre carnet a été ouvert entre-temps */ el.hidden = true; el.innerHTML = ''; }, reduced() ? 0 : 280); BK = null; }
 
 /* ---------- tourner les pages ----------
  * Une feuille rigide pivote sur sa reliure, comme dans Paper ou Livres :

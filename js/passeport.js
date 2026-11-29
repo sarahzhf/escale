@@ -146,28 +146,33 @@ function ppOpen(o) {
   requestAnimationFrame(() => ov.classList.add('in'));
 
   /* les tampons pas encore posés tombent un par un, en direct */
-  if (pending.length) setTimeout(async () => {
-    await go(1); await new Promise(r => setTimeout(r, 450));
-    for (const n of pending.slice(0, 12)) {
-      if (!ov.isConnected) return;
-      const k = Math.floor(n / PP_PER), target = k % 2 === 0 ? k / 2 + 2 : (k + 1) / 2 + 1;
-      await go(target); await new Promise(r => setTimeout(r, 250));
-      const slot = ov.querySelector(`.pp-slot[data-n="${n}"]`); if (!slot) continue;
-      await ppHit(ov, slot); hidden.delete(n); ppLand(V[n].cc);
-    }
-    pending.slice(12).forEach(n => { const s = ov.querySelector(`.pp-slot[data-n="${n}"]`); if (s) s.classList.remove('wait'); ppLand(V[n].cc); });
-  }, 600);
+  /* v2.17 : plus rapide, et un bouton « Passer » pose tout d'un coup ; au-delà de 3, les tampons tombent ensemble */
+  if (pending.length) { let skip = false; const sk = document.createElement('button'); sk.type = 'button'; sk.className = 'pp-skip'; sk.textContent = 'Passer';
+    const landAll = () => { pending.forEach(n => { if (!hidden.has(n)) return; const sl = ov.querySelector(`.pp-slot[data-n="${n}"]`); if (sl) { sl.classList.remove('wait'); const st = sl.querySelector('.pp-stamp'); if (st) st.classList.add('new'); } hidden.delete(n); ppLand(V[n].cc); }); sk.remove(); };
+    sk.onclick = e => { e.stopPropagation(); skip = true; ov.querySelectorAll('.pp-rub').forEach(x => x.remove()); landAll(); };
+    ov.appendChild(sk);
+    setTimeout(async () => {
+      if (skip) return; await go(1); await new Promise(r => setTimeout(r, 200));
+      for (const n of pending.slice(0, 3)) {
+        if (!ov.isConnected || skip) return;
+        const k = Math.floor(n / PP_PER), target = k % 2 === 0 ? k / 2 + 2 : (k + 1) / 2 + 1;
+        await go(target); if (skip) return; await new Promise(r => setTimeout(r, 120));
+        const slot = ov.querySelector(`.pp-slot[data-n="${n}"]`); if (!slot) continue;
+        await ppHit(ov, slot, true); if (skip) return; hidden.delete(n); ppLand(V[n].cc);
+      }
+      if (!skip) landAll();
+    }, 350); }
 }
 /** Un coup de tampon : le tampon en bois descend sur l'emplacement, s'écrase, l'encre apparaît. */
-function ppHit(ov, slot) { return new Promise(res => {
+function ppHit(ov, slot, fast) { return new Promise(res => {
   const r = slot.getBoundingClientRect(), o = ov.getBoundingClientRect(), w = Math.max(48, r.width * .72);
   const rub = document.createElement('div'); rub.className = 'pp-rub';
   rub.innerHTML = `<div class="sh"></div><svg class="body" viewBox="0 0 84 120" aria-hidden="true"><defs><linearGradient id="ppwd" x1="0" x2="1"><stop offset="0" stop-color="#8E5E33"/><stop offset=".45" stop-color="#D2A06B"/><stop offset="1" stop-color="#7E5029"/></linearGradient></defs><ellipse cx="42" cy="16" rx="17" ry="15" fill="url(#ppwd)"/><path d="M34 28h16l3 40H31z" fill="url(#ppwd)"/><rect x="6" y="66" width="72" height="36" rx="4" fill="url(#ppwd)"/><rect x="6" y="66" width="72" height="5" fill="rgba(255,255,255,.2)"/><rect x="4" y="100" width="76" height="12" rx="2" fill="#2E2622"/></svg>`;
   rub.style.width = w + 'px'; rub.style.left = (r.left - o.left + r.width / 2 - w / 2) + 'px'; rub.style.top = (r.top - o.top + r.height / 2 - w * 1.33) + 'px';
-  ov.appendChild(rub); requestAnimationFrame(() => rub.classList.add('go'));
+  if (fast) rub.classList.add('fast'); ov.appendChild(rub); requestAnimationFrame(() => rub.classList.add('go'));
   setTimeout(() => { slot.classList.remove('wait'); const s = slot.querySelector('.pp-stamp'); if (s) s.classList.add('new'); ppThump();
-    const bk = ov.querySelector('.pp-book'); bk.classList.remove('thud'); void bk.offsetWidth; bk.classList.add('thud'); try { navigator.vibrate && navigator.vibrate(35); } catch (_) { } }, 530);
-  setTimeout(() => { rub.remove(); res(); }, 1250);
+    const bk = ov.querySelector('.pp-book'); bk.classList.remove('thud'); void bk.offsetWidth; bk.classList.add('thud'); try { navigator.vibrate && navigator.vibrate(35); } catch (_) { } }, fast ? 330 : 530);
+  setTimeout(() => { rub.remove(); res(); }, fast ? 700 : 1250);
 }); }
 let ppAc; function ppThump() { try { ppAc = ppAc || new (window.AudioContext || window.webkitAudioContext)(); const t = ppAc.currentTime, o = ppAc.createOscillator(), g = ppAc.createGain();
   o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + .14); g.gain.setValueAtTime(.6, t); g.gain.exponentialRampToValueAtTime(.001, t + .18); o.connect(g).connect(ppAc.destination); o.start(t); o.stop(t + .2);

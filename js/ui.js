@@ -2,7 +2,13 @@
 'use strict';
 
 /* ---------- calculs ---------- */
-const fmt = n => Math.round(n || 0).toLocaleString('fr-FR') + ' €';
+const fmt = n => fmtCur(n, 'fr-FR');
+/* v2.17 : devise d'affichage (devise principale choisie à l'inscription ou dans les réglages). Tout reste enregistré en euros. */
+const dispCur = () => { try { return localStorage.getItem('escale:cur') || 'EUR'; } catch (_) { return 'EUR'; } };
+const curRate = () => { const c = dispCur(); return c === 'EUR' || typeof rateFor !== 'function' ? 1 : rateFor(c) || 1; };
+const curSym = (c, loc) => { if (c === 'EUR') return '€'; try { const pt = new Intl.NumberFormat(loc || 'fr-FR', { style: 'currency', currency: c, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find(x => x.type === 'currency'); return pt ? pt.value : c; } catch (_) { return c; } };
+function fmtCur(n, loc) { const c = dispCur(); if (c === 'EUR') return Math.round(n || 0).toLocaleString(loc) + ' €'; const v = (n || 0) * curRate(); return Math.round(v).toLocaleString(loc) + ' ' + curSym(c, loc); }
+const toCur = v => Math.round((+v || 0) * curRate()), fromCur = v => (+v || 0) / curRate();
 const C = t => COUNTRIES[t.pays] || COUNTRIES.FR;
 /** Nom affiché d'un voyage : la ville si elle est renseignée, sinon le pays (roadtrip). */
 const place = t => (t && t.ville) || C(t).n;
@@ -110,7 +116,7 @@ const ACT = {
   newTrip: () => tripSheet(), addExp: d => expSheet(d.trip || (currentTrip() || sorted()[0]).id, null, !!d.trip), addPage: d => pageSheet(d.trip || (currentTrip() || sorted()[0]).id),
   addWish: () => wishSheet(),
   rmWish: d => { S.envies = S.envies.filter(w => w.id !== d.id); save(); refresh(); toast('Envie retirée'); },
-  go: d => go(d.to), back: () => go(prev && prev !== current ? prev : 'home'),
+  go: d => go(d.to), back: () => goBack(),
   editTrip: d => tripSheet(d.trip), budget: d => budgetSheet(d.trip), pageMenu: d => pageMenu(d.trip, d.entry),
   addSlot: d => { const t = trip(d.trip), e = t.entrees.find(x => x.id === d.entry); if (e.photos.length < 6) { e.photos.push(null); save(); refresh(); } },
   addPlace: d => placeInput(d.trip),
@@ -138,6 +144,10 @@ const CLOSE = label => `<button class="ghostbtn" data-close>${label || 'Annuler'
 
 /* ---------- préparer le voyage : incontournables et checklist ---------- */
 const todoOf = t => (t.todo = Array.isArray(t.todo) ? t.todo : []);
+/* v2.17 : depuis un voyage, accès direct à la fiche du pays (visa, prises, monnaie, plats) et au simulateur */
+function tripLinksHTML(t) { const f = info(t); if (!f.futur && !f.enCours) return '';
+  return `<div class="tlinks">${paysOf(t).map(cc => `<button data-act="cfOpen" data-c="${cc}">${flag(cc)}<span><b>Infos pratiques</b><em>${esc((COUNTRIES[cc] || {}).n || '')} : visa, monnaie, prises, plats</em></span>${SV.chev}</button>`).join('')}
+    ${f.futur ? `<button data-act="simu" data-c="${t.pays}" data-v="${esc(t.ville || '')}">${SV.wallet}<span><b>Simuler les coûts</b><em>Vol, logement, repas et activités</em></span>${SV.chev}</button>` : ''}</div>`; }
 function prepHTML(t) {
   const L = todoOf(t), done = L.filter(x => x.ok).length, f = info(t);
   if (!L.length) return f.futur || f.enCours ? `<div class="sec"><h2>À préparer</h2></div><button class="prep-cta" data-act="prep" data-trip="${t.id}"><i>${SV.star}</i><span><b>Incontournables et checklist</b><em>Les lieux à ne pas rater en ${esc(C(t).n)} et ce qu'il faut réserver</em></span>${SV.right}</button>` : '';
@@ -160,7 +170,7 @@ function prepSheet(tid, fresh) {
   const sel = new Set(cur.length ? cur.map(x => x.l) : pra.map(x => x.l));
   const item = x => `<button type="button" class="prp ${sel.has(x.l) ? 'on' : ''}" data-l="${esc(x.l)}"><i>${SV.check}</i><span><b>${esc(x.l)}</b>${x.d ? `<em>${esc(x.d)}</em>` : ''}</span>${x.tl ? `<span class="tagf">${esc(x.tl)}</span>` : x.r ? '<span class="tagr">À réserver</span>' : ''}</button>`;
   const cityTxt = andList(IF.cities.slice(0, 3)), allN = paysNames(t);
-  const incTitle = IF.cities.length ? (past ? `À ${cityTxt}` : `À faire à ${cityTxt}`) : 'Les incontournables';
+  const incTitle = IF.cities.length ? (past ? cityTxt : `À faire à ${cityTxt}`) : 'Les incontournables';
   openPanel(`<h2>${past ? 'Ce que tu as fait' : fresh ? 'Prépare ton voyage' : 'À préparer'}</h2><p class="small">${past ? `Coche ce que tu as fait et goûté pendant ${esc(place(t))}. Ça complète tes souvenirs, et tes amis pourront s’en inspirer.` : `Coche ce que tu veux suivre pour ${esc(place(t))}. Tu pourras cocher chaque point une fois fait, depuis la page du voyage.`}</p>
    ${!past && fresh && typeof motCard === 'function' ? motCard(t) : ''}
    ${past ? '' : paysOf(t).map(cc => `<div class="ip-slot" data-c="${cc}" data-trip="${t.id}"></div>`).join('')}
@@ -190,7 +200,7 @@ function tripSheet(id) {
    <div class="seg wide tk-seg" id="f-kind" role="radiogroup" aria-label="Type de trajet"><button type="button" role="radio" data-k="ar" class="${ow0 ? '' : 'on'}" aria-checked="${!ow0}">Aller-retour</button><button type="button" role="radio" data-k="as" class="${ow0 ? 'on' : ''}" aria-checked="${ow0}">Aller simple</button></div>
    <div class="two"><label class="fld" data-f="du"><span>Départ <span class="req">*</span></span><input id="f-du" type="date" required value="${t ? t.du : addDays(TODAY, 30)}"><em class="ferr"></em></label><label class="fld" data-f="au"><span id="f-au-l">${ow0 ? AU_AS : AU_AR}</span><input id="f-au" type="date" ${ow0 ? '' : 'required'} value="${t ? (t.open ? '' : t.au) : addDays(TODAY, 36)}"><em class="ferr"></em></label></div>
    <p class="small tk-note" id="f-as-note" ${ow0 ? '' : 'hidden'}>Pas encore de date de fin ? Laisse vide : ton carnet reste ouvert jour après jour, et tu ajouteras la fin quand tu la connaîtras.</p>
-   <label class="fld" data-f="bud"><span>Budget total en euros <i class="opt">facultatif</i></span><input id="f-bud" type="number" inputmode="numeric" min="0" max="10000000" placeholder="Pas de budget fixé" value="${t && t.budget > 0 ? t.budget : ''}"><em class="small">Laisse vide si tu ne veux pas suivre de budget, tu pourras l’ajouter plus tard.</em><em class="ferr"></em></label>
+   <label class="fld" data-f="bud"><span>Budget total (${curSym(dispCur())}) <i class="opt">facultatif</i></span><input id="f-bud" type="number" inputmode="numeric" min="0" max="100000000" placeholder="Pas de budget fixé" value="${t && t.budget > 0 ? toCur(t.budget) : ''}"><em class="small">Laisse vide si tu ne veux pas suivre de budget, tu pourras l’ajouter plus tard.</em><em class="ferr"></em></label>
    <button class="btn full" id="f-ok">${t ? 'Enregistrer' : 'Créer le carnet'}<i>${SV.arrow}</i></button>
    ${t ? `<button class="danger" id="f-del">Supprimer ce carnet</button>` : ''}${CLOSE()}`, p => {
     const bad = (k, msg) => { const f = p.querySelector(`[data-f="${k}"]`); f.classList.add('bad'); f.querySelector('.ferr').textContent = msg; return true; };
@@ -207,7 +217,7 @@ function tripSheet(id) {
     });
     p.querySelector('#f-ok').onclick = () => {
       p.querySelectorAll('.fld.bad').forEach(f => { f.classList.remove('bad'); f.querySelector('.ferr').textContent = ''; });
-      const ville = p.querySelector('#f-ville').value.trim(), du = p.querySelector('#f-du').value, au = p.querySelector('#f-au').value, bt = p.querySelector('#f-bud').value, b = +bt, praw = p.querySelector('#f-pays').value.trim(), pays = paysCode(praw);
+      const ville = p.querySelector('#f-ville').value.trim(), du = p.querySelector('#f-du').value, au = p.querySelector('#f-au').value, bt = p.querySelector('#f-bud').value, b = Math.round(fromCur(bt)), praw = p.querySelector('#f-pays').value.trim(), pays = paysCode(praw);
       let ko = false;
       if (!praw) ko = bad('pays', 'Indique le pays du voyage');
       else if (!pays) ko = bad('pays', 'Pays non reconnu, choisis-le dans la liste');
@@ -358,15 +368,15 @@ function pageMenu(tid, eid) {
 }
 function budgetSheet(tid) {
   const t = trip(tid), b = budgetsOf(t);
-  openPanel(`<h2>Budget</h2><p class="small">${esc(place(t))}, en euros</p>
-   <label class="fld"><span>Budget total</span><input id="b-tot" type="number" inputmode="numeric" min="0" value="${t.budget}"></label>
-   ${Object.keys(CATS).map(k => `<label class="fld"><span>${CATS[k].n}</span><input data-k="${k}" class="b-cat" type="number" inputmode="numeric" min="0" value="${b[k]}"></label>`).join('')}
+  openPanel(`<h2>Budget</h2><p class="small">${esc(place(t))}, en ${esc(curSym(dispCur()))}</p>
+   <label class="fld"><span>Budget total</span><input id="b-tot" type="number" inputmode="numeric" min="0" value="${toCur(t.budget)}"></label>
+   ${Object.keys(CATS).map(k => `<label class="fld"><span>${CATS[k].n}</span><input data-k="${k}" class="b-cat" type="number" inputmode="numeric" min="0" value="${toCur(b[k])}"></label>`).join('')}
    <p class="small" id="b-sum" style="margin-top:10px"></p>
    <button class="btn full" id="b-ok">Enregistrer<i>${SV.arrow}</i></button>${CLOSE()}`, p => {
-    const sum = () => { const s = [...p.querySelectorAll('.b-cat')].reduce((a, i) => a + (+i.value || 0), 0); p.querySelector('#b-sum').textContent = `Total des catégories : ${fmt(s)}${s !== +p.querySelector('#b-tot').value ? ', différent du budget total' : ''}`; };
+    const sum = () => { const s = [...p.querySelectorAll('.b-cat')].reduce((a, i) => a + (+i.value || 0), 0); p.querySelector('#b-sum').textContent = `Total des catégories : ${fmt(fromCur(s))}${s !== +p.querySelector('#b-tot').value ? ', différent du budget total' : ''}`; };
     p.querySelectorAll('input').forEach(i => i.oninput = sum); sum();
-    p.querySelector('#b-ok').onclick = () => { const tot = +p.querySelector('#b-tot').value; if (!(tot > 0) || tot > 1e7) { toast('Indique un budget'); return; }
-      t.budget = tot; t.budgets = {}; p.querySelectorAll('.b-cat').forEach(i => t.budgets[i.dataset.k] = Math.max(0, Math.min(1e7, +i.value || 0))); save(); closePanel(); refresh(); toast('Budget mis à jour'); };
+    p.querySelector('#b-ok').onclick = () => { const tot = Math.round(fromCur(p.querySelector('#b-tot').value)); if (!(tot > 0) || tot > 1e7) { toast('Indique un budget'); return; }
+      t.budget = tot; t.budgets = {}; p.querySelectorAll('.b-cat').forEach(i => t.budgets[i.dataset.k] = Math.max(0, Math.min(1e7, Math.round(fromCur(i.value))))); save(); closePanel(); refresh(); toast('Budget mis à jour'); };
   });
 }
 function wishSheet() {
@@ -406,6 +416,7 @@ function openTrip(id, keep) {
     ${typeof missionHTML === 'function' ? missionHTML(t) : ''}
     ${typeof ticketsHTML === 'function' ? ticketsHTML(t) : ''}
     ${prepHTML(t)}
+    ${tripLinksHTML(t)}
     <div class="sec"><h2>Album</h2><button class="more" data-act="albumVis" data-trip="${t.id}">${esc(VISN[t.vis || 'prive'])}</button></div>
     <p class="small">${t.vis === 'public' ? 'Tout le monde peut voir les photos et les pages de ce carnet (jamais les dépenses).' : t.vis === 'amis' ? 'Tes amis peuvent voir les photos et les pages de ce carnet (jamais les dépenses).' : 'Ce carnet est privé : toi seule le vois.'}</p>
     <div class="sec"><h2>Budget</h2><button class="more" data-act="budget" data-trip="${t.id}">Modifier</button></div>
@@ -426,10 +437,10 @@ function openTrip(id, keep) {
        <button data-photo="${t.id}|cover" aria-label="Changer la couverture">${SV.cam}</button>
        <button class="${t.fav ? 'on' : ''}" data-act="fav" data-trip="${t.id}" aria-label="Favori">${t.fav ? SV.heartF : SV.heart}</button>
        <button data-act="share" data-trip="${t.id}" aria-label="Copier le résumé">${SV.share}</button></div>
-     <div class="dtitle"><h1>${esc(place(t))}</h1><p class="m"><span>${SV.place}${esc(C(t).n)}</span><span>${SV.cal}${f.jours} jour${f.jours > 1 ? "s" : ""}, ${tripDates(t)}${f.ow ? ", aller simple" : ""}</span></p><p class="r">${SV.star}<b>${status}</b><span>${f.futur || f.enCours ? '' : '(' + pc + ' % ' + (diff <= 0 ? 'sous le' : 'au-dessus du') + ' budget)'}</span></p></div></div>
+     <div class="dtitle"><h1>${esc(place(t))}</h1><p class="m"><span>${SV.place}${esc(paysNames(t))}</span><span>${SV.cal}${f.jours} jour${f.jours > 1 ? "s" : ""}, ${tripDates(t)}${f.ow ? ", aller simple" : ""}</span></p><p class="r">${SV.star}<b>${status}</b><span>${f.futur || f.enCours ? '' : '(' + pc + ' % ' + (diff <= 0 ? 'sous le' : 'au-dessus du') + ' budget)'}</span></p></div></div>
    <div class="dsheet"><div class="dtabs">${[['apercu', 'Aperçu'], ['journal', 'Journal'], ['depenses', 'Dépenses'], ['comptes', 'Entre amis'], ['photos', 'Photos']].map(([k, l]) => `<button data-act="dtab" data-v="${k}" class="${dTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>${body}<div style="height:110px"></div></div>`;
   const act = { apercu: ['addExp', 'Ajouter une dépense'], journal: ['addPage', 'Nouvelle page'], depenses: ['addExp', 'Ajouter une dépense'], photos: ['photoTrip', 'Ajouter une photo'], comptes: (t.membres || []).length ? ['addExp', 'Dépense partagée'] : ['members', 'Inviter des amis'] }[dTab];
-  $('dock').innerHTML = `<div class="l num"><b>${fmt(f.futur ? t.budget : s)}</b><small>${f.futur ? 'de budget' : f.enCours ? 'dépensés à ce jour' : 'dépensés'}</small></div><button class="btn" data-act="${act[0]}" data-trip="${t.id}">${act[1]}<i>${SV.right}</i></button>`;
+  $('dock').innerHTML = `<div class="l num"><b>${fmt(f.futur && !noBudget(t) ? t.budget : s)}</b><small>${f.futur && noBudget(t) ? 'Pas de budget fixé' : f.futur ? 'de budget' : f.enCours ? 'dépensés à ce jour' : 'dépensés'}</small></div><button class="btn" data-act="${act[0]}" data-trip="${t.id}">${act[1]}<i>${SV.right}</i></button>`;
   if (!keep) { go('carnet', 'flip'); sc.scrollTop = 0; } else sc.scrollTop = y;
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { root: sc, threshold: .2 });
   sc.querySelectorAll('.entry').forEach(el => io.observe(el));
@@ -618,7 +629,7 @@ function renderHome() {
      ${exps.length ? `<div class="sec"><h2>Dernières dépenses</h2><button class="more" data-act="depTrip" data-trip="${cur.id}">Tout voir</button></div>
      <div class="xlist">${exps.map(d => `<button class="xrow" data-act="editExp" data-trip="${cur.id}" data-id="${d.id}"><span class="ic">${ico(d.c)}</span><span class="m"><b>${esc(d.l)}</b><span>${esc(short(cur))}, jour ${d.j}, ${CATS[d.c].n}</span><strong class="num">${fmt(d.eur)}</strong></span><span class="r"><span>${d.v != null ? fmtL(d.v, cur) : ''}</span><span>${SV.dots.replace('<svg', '<svg width="16" height="16"')}</span></span></button>`).join('')}</div>` : ''}`}
      <div class="sec"><h2>Mes envies</h2><button class="more" data-act="addWish">Ajouter</button></div>
-     <div class="wishes">${S.envies.map(w => `<span class="pill">${flag(w.pays)}${esc(C(w).n)}${w.note ? `<span class="small">${esc(w.note)}</span>` : ''}<button class="x" data-act="rmWish" data-id="${w.id}" aria-label="Retirer ${esc(C(w).n)}">${SV.x.replace('<svg', '<svg width="11" height="11"')}</button></span>`).join('')}<button class="pill add" data-act="addWish">${SV.plus}Une envie</button></div>
+     <div class="wishes">${S.envies.map(w => `<span class="pill"><button class="wish-go" data-act="cfOpen" data-c="${w.pays}" aria-label="${esc(C(w).n)} : infos pratiques et simulation">${flag(w.pays)}${esc(C(w).n)}${w.note ? `<span class="small">${esc(w.note)}</span>` : ''}</button><button class="x" data-act="rmWish" data-id="${w.id}" aria-label="Retirer ${esc(C(w).n)}">${SV.x.replace('<svg', '<svg width="11" height="11"')}</button></span>`).join('')}<button class="pill add" data-act="addWish">${SV.plus}Une envie</button></div>
    </div>`;
   if (!first) {
     document.querySelectorAll('#homeChips button').forEach(b => b.onclick = () => { homeF = b.dataset.hf; document.querySelectorAll('#homeChips button').forEach(x => x.classList.toggle('on', x === b)); const hy = document.querySelector('#homeChips [data-dd=hy]'); if (hy) { hy.value = ''; hy.parentNode.classList.remove('on'); } renderPicks($('q').value); });
@@ -766,7 +777,7 @@ function visitZones() {
   const full = new Set(), part = new Set(), curFull = new Set(), circ = [];
   S.trips.forEach(t => { const names = [...String(t.ville || '').split(/\s*(?:,|;|\/|\+|&|\bet\b|→|->)\s*/i), ...(t.lieux || [])].map(x => String(x).trim()).filter(Boolean), isCur = t === cur;
     paysOf(t).forEach(cc => { const iso = (COUNTRIES[cc] || {}).iso; if (!iso) return; const lls = names.map(n => placeLL(n, cc)).filter(Boolean);
-      if (!lls.length) (isCur ? curFull : full).add(iso); else { part.add(iso); lls.forEach(ll => circ.push({ ll, cur: isCur, g: d3.geoCircle().center(ll).radius(.42)() })); } }); });
+      if (!lls.length) (isCur ? curFull : full).add(iso); else { part.add(iso); lls.forEach(ll => circ.push({ ll, cur: isCur, g: d3.geoCircle().center(ll).radius(.6)() })); } }); });
   return ZONES = { full, part, curFull, circ };
 }
 function cityDots() { const out = []; S.trips.forEach(t => tripPlaces(t).forEach((c, i) => { if (i > 0 || t.lieux && t.lieux.length || t.ville) out.push({ n: c.n, ll: c.ll, on: t.id === mapSel, main: i === 0 }); })); return out; }
@@ -810,7 +821,7 @@ function renderCarte() {
     if (!p0) return; const dx = e.clientX - p0.x, dy = e.clientY - p0.y; if (Math.abs(dx) + Math.abs(dy) > 4) { if (!moved) { moved = true; try { wrap.setPointerCapture(e.pointerId); } catch (_) { } } mapT.x = start.x + dx; mapT.y = start.y + dy; applyMap(); } });
   const lift = e => { pts.delete(e.pointerId); if (pts.size < 2 && pinch) { pinch = null; if (pts.size === 1) { const [q] = [...pts.values()]; p0 = { x: q.x, y: q.y }; start = { ...mapT }; } } };
   wrap.addEventListener('pointerup', lift); wrap.addEventListener('pointercancel', lift);
-  const end = e => { if (!p0) return; const was = moved; p0 = null; if (!was) { const pin = e.target.closest('.mpin'); if (pin) { if (pin.dataset.pin) { if (mapSel === pin.dataset.pin && pin.classList.contains('on')) { openTrip(mapSel); return; } mapSel = pin.dataset.pin; document.querySelectorAll('.mpin').forEach(x => x.classList.toggle('on', x === pin)); renderMapCard(); } else toast(pin.dataset.wish + ' est dans tes envies'); } } };
+  const end = e => { if (!p0) return; const was = moved; p0 = null; if (!was) { const pin = e.target.closest('.mpin'); if (pin) { if (pin.dataset.pin) { if (mapSel === pin.dataset.pin && pin.classList.contains('on')) { openTrip(mapSel); return; } mapSel = pin.dataset.pin; document.querySelectorAll('.mpin').forEach(x => x.classList.toggle('on', x === pin)); renderMapCard(); } else { const w = S.envies.find(x => C(x).n === pin.dataset.wish); if (w) ACT.cfOpen({ c: w.pays }); else toast(pin.dataset.wish + ' est dans tes envies'); } } } };
   wrap.addEventListener('pointerup', end); wrap.addEventListener('pointercancel', () => p0 = null);
   wrap.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.deltaY < 0 ? 1.15 : .87, e.clientX, e.clientY); }, { passive: false });
   renderMapCard();
@@ -895,16 +906,30 @@ function glLoop() {
 }
 function glFly(ll, z) { GL.idle = false; const to = [-ll[0], -ll[1] + 8, 0], from = GL.rot.slice(); while (to[0] - from[0] > 180) to[0] -= 360; while (from[0] - to[0] > 180) to[0] += 360;
   if (REDUCED) { GL.rot = to; if (z) GL.z = z; return; } GL.fly = { r: d3.interpolate(from, to), z: z ? d3.interpolate(GL.z, z) : null, t0: performance.now(), dur: 1100 }; }
-ACT.gpin = d => { if (!d.pin) { const w = S.envies.find(x => C(x).n === d.wish); toast(`${d.wish} est dans tes envies${w && w.note ? ' : ' + w.note : ''}`); if (w) glFly(C(w).ll); return; }
+ACT.gpin = d => { if (!d.pin) { const w = S.envies.find(x => C(x).n === d.wish); if (w) { glFly(C(w).ll); setTimeout(() => ACT.cfOpen({ c: w.pays }), 500); } else toast(`${d.wish} est dans tes envies`); return; }
   if (d.pin === mapSel && GL.sel === d.pin) { openTrip(d.pin); return; }
   mapSel = d.pin; GL.sel = d.pin; glDots = cityDots(); document.querySelectorAll('#gpins2 .mpin').forEach(x => x.classList.toggle('on', x.dataset.pin === d.pin)); renderMapCard(); glFly(tripLL(trip(d.pin)), Math.max(GL.z, 2.2)); };
 
 /* ---------- navigation ---------- */
 let current = 'home', prev = 'home';
+/* v2.17 : retour (flèche, glissé depuis le bord, bouton retour du téléphone) : on remonte d'un cran à la fois.
+   Dans un voyage, on revient d'abord à l'aperçu du voyage, puis à l'écran d'où on venait, jamais directement à l'accueil. */
+const NAV = [];
+const PARENT = { carnet: 'carnets', journal: 'carnets', depenses: 'home', carte: 'home', conseil: 'home', monde: 'carte', ia: 'home', ami: 'fil' };
+let backAt = 0;
+function goBack() { backAt = Date.now();
+  if (current === 'carnet' && typeof dTab !== 'undefined' && dTab !== 'apercu') { dTab = 'apercu'; openTrip(openId, true); const sc = $('s-carnet'); if (sc) sc.scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' }); return; }
+  let to = null; while (NAV.length) { const x = NAV.pop(); if (x && x !== current && $('s-' + x)) { to = x; break; } }
+  go(to || PARENT[current] || 'home', 'back');
+}
+addEventListener('popstate', () => { try { history.pushState({ esk: 1 }, ''); } catch (_) { } if (document.body.classList.contains('gated') || Date.now() - backAt < 600) return; const pan = $('panel');
+  if (pan && pan.classList.contains('open')) { closePanel(); } else if (typeof BK !== 'undefined' && BK && typeof closeBook === 'function') closeBook(); else if (current !== 'home' || NAV.length) goBack(); });
+try { if (!history.state || !history.state.esk) history.pushState({ esk: 1 }, ''); } catch (_) { }
 const SCREENS = { home: renderHome, journal: renderJournal, carte: renderCarte, carnets: renderCards, depenses: () => renderDepenses() };
 function go(s, mode) {
   if (!$('s-' + s)) return;
-  if (s !== current) prev = current;
+  if (s !== current) { prev = current; if (mode !== 'back') { NAV.push(current); if (NAV.length > 30) NAV.shift(); } }
+  if (mode === 'back') mode = 'enter';
   current = s;
   document.querySelectorAll('.screen').forEach(x => { x.hidden = x.id !== 's-' + s; x.classList.remove('enter', 'push', 'flip'); });
   const el = $('s-' + s); if (s !== 'carnet') el.scrollTop = 0; void el.offsetWidth; el.classList.add(mode === 'flip' ? 'push' : (mode || 'enter'));

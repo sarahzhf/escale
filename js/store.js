@@ -175,17 +175,21 @@ async function uploadPhoto(file, kind, opt = {}) {
   if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name)) throw new Error("Ce fichier n'est pas une image");
   if (file.size > 40e6) throw new Error('Image trop lourde (40 Mo maximum)');
   const bmp = await new Promise((res, rej) => { const img = new Image(), u = URL.createObjectURL(file); img.onload = () => { URL.revokeObjectURL(u); res(img); }; img.onerror = () => { URL.revokeObjectURL(u); rej(new Error("Ce fichier n'est pas une image lisible")); }; img.src = u; });
-  const max = opt.max || 1600, c = document.createElement('canvas');
+  // v2.17 : meilleure qualité (carnet, modèles) : 2200 px, réduction par étapes lissées, JPEG 0,88
+  const max = opt.max || 2200, c = document.createElement('canvas');
+  const draw = (src, sx, sy, sw, sh, w, h) => { let cur = src, cw = sw, ch = sh, x = sx, y = sy;
+    while (cw / 2 > w * 1.05) { const t = document.createElement('canvas'); t.width = Math.round(cw / 2); t.height = Math.round(ch / 2); const g = t.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cur, x, y, cw, ch, 0, 0, t.width, t.height); cur = t; x = 0; y = 0; cw = t.width; ch = t.height; }
+    const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(cur, x, y, cw, ch, 0, 0, w, h); };
   if (opt.square) { // carré centré (stickers)
     const side = Math.min(bmp.width, bmp.height), out = Math.min(max, side);
-    c.width = c.height = out; c.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, out, out);
+    c.width = c.height = out; draw(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, out, out);
   } else {
     const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
     c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    draw(bmp, 0, 0, bmp.width, bmp.height, c.width, c.height);
   }
-  let q = 0.82, blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
-  while (blob && blob.size > 2.8e6 && q > 0.4) { q -= 0.12; blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q)); }
+  let q = 0.88, blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+  while (blob && blob.size > 2.9e6 && q > 0.4) { q -= 0.1; blob = await new Promise(r => c.toBlob(r, 'image/jpeg', q)); }
   if (!blob) throw new Error('Conversion impossible');
   const path = `${ME.id}/${kind}/${uid().replace(/-/g, '')}.jpg`;
   const { error } = await sb.storage.from('media').upload(path, blob, { contentType: 'image/jpeg', upsert: false, cacheControl: '3600' });

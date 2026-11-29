@@ -9,12 +9,12 @@
   const cget = k => { try { return JSON.parse(localStorage.getItem(CKEY + k) || 'null'); } catch (_) { return null; } };
 
   async function infosPays(cc) {
-    const pp = passport(), k = pp + cc, c = cget(k);
+    const pp = passport(), lg = typeof LANG !== 'undefined' && LANG === 'en' ? 'en' : 'fr', k = pp + cc + (lg === 'en' ? ':en' : ''), c = cget(k);
     if (c && Date.now() - c.at < TTL) return c.d;
     if (!navigator.onLine || typeof sb === 'undefined' || !sb) return c ? c.d : null;
     if (PENDING.has(k)) return PENDING.get(k);
     const p = (async () => {
-      try { const { data, error } = await sb.functions.invoke('infos-pays', { body: { country: cc, passport: pp } });
+      try { const { data, error } = await sb.functions.invoke('infos-pays', { body: { country: cc, passport: pp, lang: lg } });
         if (error || !data || data.error) return c ? c.d : null;
         try { localStorage.setItem(CKEY + k, JSON.stringify({ at: Date.now(), d: data })); } catch (_) { }
         return data; } catch (_) { return c ? c.d : null; } finally { PENDING.delete(k); }
@@ -42,6 +42,7 @@
   // bloc complet (page du pays dans Conseils, préparation du voyage)
   function fullHTML(cc, d, t) {
     const rg = REGION[cc] ? (t ? regionOf(cc, t) : -1) : 0;
+    if (!d && rg) return `<div class="ip">${regionRow(cc, rg === 2 ? 2 : 1)}</div>`;
     if (!d) return `<div class="ip ip-off"><b>Formalités et situation</b><p>Impossible de vérifier pour l’instant. Avant de réserver, regarde la fiche officielle.</p><a href="${officiel(cc)}" target="_blank" rel="noopener">Ouvrir les Conseils aux voyageurs</a></div>`;
     const v = d.visa || {}, s = d.situation || {}, vb = VB[v.statut] || VB.inconnu, sb_ = SB[s.niveau] || SB.inconnu;
     const pp = passport(), who = pp === 'FR' ? 'voyageurs français' : `passeport ${typeof COUNTRIES !== 'undefined' && COUNTRIES[pp] ? COUNTRIES[pp].n : pp}`;

@@ -53,7 +53,7 @@ module.exports = [
   { file: 'stats.js', find: "Intl.DisplayNames(['fr'], { type: 'region' })", repl: "Intl.DisplayNames(['en'], { type: 'region' })" },
 
   // ---- ui.js
-  { file: 'ui.js', find: "const fmt = n => Math.round(n || 0).toLocaleString('fr-FR') + ' €';", repl: "const fmt = n => Math.round(n || 0).toLocaleString('en-GB') + ' €';" },
+  { file: 'ui.js', find: "const fmt = n => fmtCur(n, 'fr-FR');", repl: "const fmt = n => fmtCur(n, 'en-GB');" },
   { file: 'ui.js', find: "const short = t => place(t).split(' et ')[0];", repl: "const short = t => place(t).split(/ et | and /)[0];" },
   { file: 'ui.js', find: "unit: 'nuit', units: 'nuits'", repl: "unit: 'night', units: 'nights'" },
   { file: 'ui.js', find: "unit: 'jour', units: 'jours'", repl: "unit: 'day', units: 'days'" },

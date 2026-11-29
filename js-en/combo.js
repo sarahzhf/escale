@@ -18,13 +18,20 @@ function combo(input, items, opts = {}) {
     const q = norm(part()), all = items();
     const taken = opts.multi ? new Set(input.value.split(',').slice(0, -1).map(s => norm(s))) : new Set();
     shown = (q ? all.filter(x => norm(x.l).split(' ').some(w => w.startsWith(q)) || norm(x.l).startsWith(q)).concat(all.filter(x => !norm(x.l).startsWith(q) && norm(x.l).includes(q) && !norm(x.l).split(' ').some(w => w.startsWith(q)))) : all)
-      .filter(x => !taken.has(norm(x.l))).slice(0, 60);
+      .filter(x => !taken.has(norm(x.l)));
+    if (q) shown = shown.concat(all.filter(x => x.rm && !shown.includes(x) && !taken.has(norm(x.l))));
+    shown = shown.slice(0, 60);
     if (!shown.length || (shown.length === 1 && norm(shown[0].l) === q && !opts.multi)) { close(); return; }
     act = -1; box.innerHTML = shown.map((x, i) => `<button type="button" role="option" data-i="${i}">${x.ic ? `<span class="ic">${x.ic}</span>` : ''}<span>${hi(x.l, part())}</span>${x.sub ? `<em>${esc(x.sub)}</em>` : ''}</button>`).join('');
     box.hidden = false; input.setAttribute('aria-expanded', 'true');
   };
   const close = () => { box.hidden = true; input.setAttribute('aria-expanded', 'false'); };
-  const pick = i => { const x = shown[i]; if (!x) return;
+  // v2.17 : suggestions en ligne (villes) ajoutées sous celles de l'appli, après une courte pause de frappe
+  let rTimer = null, rItems = [], rFor = '';
+  const base = items; items = () => { const L = base(), have = new Set(L.map(x => norm(x.l))); return norm(part()) === rFor ? L.concat(rItems.filter(x => !have.has(norm(x.l)))) : L; };
+  if (opts.remote) input.addEventListener('input', () => { clearTimeout(rTimer); const q = part(); if (norm(q).length < 3) return;
+    rTimer = setTimeout(async () => { const got = await opts.remote(q); if (part() !== q) return; rItems = (got || []).map(x => ({ ...x, rm: true })); rFor = norm(q); if (document.activeElement === input) render(); }, 380); });
+  const pick = i => { const x = shown[i]; if (!x) return; if (x.ll && typeof geoPut === 'function') geoPut(x.v, x.cc, x.ll);
     if (opts.multi) { const p = input.value.split(','); p[p.length - 1] = (p.length > 1 ? ' ' : '') + x.v; input.value = p.join(',') + ', '; }
     else input.value = x.v;
     close(); input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true }));

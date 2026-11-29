@@ -25,12 +25,12 @@ Deno.serve(async req => {
   const user = createClient(U, anon, { global: { headers: { Authorization: req.headers.get('Authorization') || '' } } });
   const { data: u } = await user.auth.getUser(); if (!u?.user) return json({ error: 'Connexion requise' }, 401);
 
-  let body: { country?: string; passport?: string } = {}; try { body = await req.json(); } catch { /* vide */ }
-  const cc = String(body.country || '').toUpperCase(), pp = String(body.passport || 'FR').toUpperCase();
+  let body: { country?: string; passport?: string; lang?: string } = {}; try { body = await req.json(); } catch { /* vide */ }
+  const cc = String(body.country || '').toUpperCase(), pp = String(body.passport || 'FR').toUpperCase(), lang = body.lang === 'en' ? 'en' : 'fr';
   if (!/^[A-Z]{2}$/.test(cc) || !/^[A-Z]{2}$/.test(pp)) return json({ error: 'Pays invalide' }, 400);
 
   const db = createClient(U, service);
-  const { data: hit } = await db.from('pays_infos').select('data, updated_at').eq('country_code', cc).eq('passport', pp).maybeSingle();
+  const { data: hit } = await db.from('pays_infos').select('data, updated_at').eq('country_code', cc).eq('passport', pp).eq('lang', lang).maybeSingle();
   if (hit && Date.now() - new Date(hit.updated_at).getTime() < TTL_DAYS * 864e5) return json(hit.data);
 
   const apiKey = Deno.env.get('ANTHROPIC_API_KEY'); if (!apiKey) return json(hit?.data || { error: 'Recherche indisponible' }, hit ? 200 : 503);
@@ -52,7 +52,7 @@ Règles :
 - situation.niveau : selon la carte de vigilance de la fiche. « normal » = vigilance normale, « vigilance » = vigilance renforcée, « deconseille_sauf » = déconseillé sauf raison impérative (au moins une zone), « formellement_deconseille » = tout le pays formellement déconseillé. situation.resume : une ou deux phrases sur la situation actuelle. situation.zones : les zones à éviter s'il y en a, sinon "".
 - sante.moustiques : true si la fiche signale le paludisme, la dengue, le chikungunya, le zika ou une autre maladie transmise par les moustiques. sante.resume : une phrase (vaccins obligatoires ou recommandés, risques principaux).
 - source : l'adresse exacte de la fiche consultée. mise_a_jour : la date de dernière mise à jour de la fiche si elle est affichée (AAAA-MM-JJ), sinon "".
-- Écris en français, sans tiret long. Ne mets que ce que disent les sources consultées.`;
+- ${lang === 'en' ? 'Write every text value in English (keep the JSON keys and the statut / niveau codes exactly as above), with no em dash.' : 'Écris en français, sans tiret long.'} Ne mets que ce que disent les sources consultées.`;
 
   const tool: Record<string, unknown> = { type: 'web_search_20250305', name: 'web_search', max_uses: 2 };
   if (fr) tool.allowed_domains = ['diplomatie.gouv.fr'];
@@ -77,6 +77,6 @@ Règles :
     mise_a_jour: /^\d{4}-\d{2}-\d{2}$/.test(String(d.mise_a_jour)) ? d.mise_a_jour : '',
     verifie_le: today,
   };
-  await db.from('pays_infos').upsert({ country_code: cc, passport: pp, data: clean, updated_at: new Date().toISOString() });
+  await db.from('pays_infos').upsert({ country_code: cc, passport: pp, lang, data: clean, updated_at: new Date().toISOString() });
   return json(clean);
 });

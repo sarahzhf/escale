@@ -157,10 +157,12 @@
       <div class="sec"><h2>Tickets</h2><button class="more" data-act="ticketAdd" data-trip="${t.id}">Add</button></div>
       ${P.length ? `<div class="bpasses">${P.slice().sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')) || String(a.dep || '').localeCompare(String(b.dep || ''))).map(k => ticketHTML(k, t)).join('')}</div>` : `<p class="small">Plane, train or bus: import the PDF or a photo, Eskalys turns it into a ticket.</p>`}
       <div class="sec"><h2>Files</h2><button class="more" data-act="docAdd" data-trip="${t.id}">Add</button></div>
-      ${groups.length ? groups.map(([k, L]) => `<p class="caps">${DOC_CATS[k]}</p><div class="docs">${L.map(x => docRow(t, x)).join('')}</div>`).join('') : `<button class="prep-cta" data-act="docAdd" data-trip="${t.id}"><i>${W_IC.file}</i><span><b>Add a document</b><em>Hotel confirmation, insurance certificate, visa… as a photo or a PDF</em></span>${SV.right}</button>`}
+      ${groups.length ? groups.map(([k, L]) => `<p class="caps">${DOC_CATS[k]}</p><div class="docs">${L.map(x => docRow(t, x)).join('')}</div>`).join('') : `<button class="prep-cta" data-act="docAdd" data-trip="${t.id}"><i>${W_IC.file}</i><span><b>Add a document${typeof PRO !== 'undefined' && PRO.lock ? ' <span class="pro-tag">PRO</span>' : ''}</b><em>Hotel confirmation, insurance certificate, visa… as a photo or a PDF</em></span>${SV.right}</button>`}
       ${CLOSE('Close')}`, null, { nofocus: true });
   };
   ACT.docAdd = d => { const t = trip(d.trip); if (!t) return;
+    // v2.17 : l'import de documents fait partie d'Eskalys PRO (actif quand le verrou PRO sera allumé)
+    if (typeof proLocked === 'function' && proLocked()) { openPanel(`<div class="exp-pay"><span class="pro-tag big">PRO</span><h2>Your travel documents, organised</h2><p class="small">Tickets, bookings, insurance, passport: with Eskalys PRO, keep all your documents in the trip folder, available even offline.</p><button class="btn full" disabled>Go PRO (coming soon)</button>${CLOSE()}</div>`, () => { }, { nofocus: true }); return; }
     if (docsOf(t).length >= 30) { toast('30 documents maximum per trip'); return; }
     let cat = 'reservation';
     openPanel(`<h2>Add a document</h2><p class="small">A photo or a PDF (10 MB maximum). The file is stored in your private space.</p>

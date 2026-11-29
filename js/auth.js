@@ -212,6 +212,7 @@ async function afterLogin(skipMfa) {
   if (typeof syncLang === 'function' && syncLang(SETTINGS)) return; // langue du compte différente : la page dans la bonne langue prend le relais
   if (!SETTINGS.terms_accepted_at || SETTINGS.terms_version !== TERMS) return termsScreen();
   if (!offlineStart && typeof needsSignupQuestions === 'function' && needsSignupQuestions()) return signupQuestions();
+  if (typeof curLoad === 'function') curLoad();
   if (cache && cache.SNAP) { S = { user: S.user, trips: cache.S.trips, envies: cache.S.envies }; SNAP = cache.SNAP; }
   try { if (cache && hasPending()) await sync(); await loadData(); } catch (e) { if (!cache) { toast('Tes carnets ne peuvent pas être chargés. Vérifie ta connexion.'); } setOnline(!isNetwork(e)); }
   if (!SETTINGS.onboarding_done) return onboarding(0);
@@ -235,6 +236,7 @@ ACT.profile = () => { let ko = 0; try { ko = Math.round((localStorage.getItem(ca
     <button data-act="editProfile">${SV.edit}Modifier mon profil</button>
     <button data-act="setNotifs">${SV.bell}Notifications</button>
     <button data-act="setTheme">${SV.spark}Apparence<span class="small" style="margin-left:auto">${{ auto: 'automatique', light: 'clair', dark: 'sombre' }[themePref()]}</span></button>
+    <button data-act="setCur">${SV.wallet || SV.spark}Devise<span class="small" style="margin-left:auto">${esc(typeof dispCur === 'function' ? dispCur() : 'EUR')}</span></button>
     <button data-act="setLang">${SV.globeS || SV.globe || SV.spark}Langue<span class="small" style="margin-left:auto">${LANG === 'en' ? 'English' : 'Français'}</span></button>
     <button data-act="setPrivacy">${SV.lock}Confidentialité</button>
     <button data-act="setAI">${SV.spark}Assistant IA<span class="small" style="margin-left:auto">${SETTINGS.ai_enabled ? 'activé' : 'désactivé'}</span></button>

@@ -19,8 +19,8 @@
   window.pushReady = async () => supported() && Notification.permission === 'granted' && !!(await subscription());
   window.pushCanAsk = () => supported() && Notification.permission === 'default';
 
-  const CATS = [['defis', 'Challenges', 'A friend sends you a challenge or completes yours'], ['social', 'Reactions and comments', 'On your posts'], ['amis', 'Friends', 'Friend requests and acceptances'], ['budget', 'Budget alert', 'At 80% of a trip’s budget, then if it goes over']];
-  const prefs = () => Object.assign({ defis: true, social: true, amis: true, budget: true }, (typeof SETTINGS !== 'undefined' && SETTINGS && SETTINGS.push_prefs) || {});
+  const CATS = [['defis', 'Challenges', 'A friend sends you a challenge or completes yours'], ['social', 'Reactions and comments', 'On your posts'], ['amis', 'Friends', 'Friend requests and acceptances'], ['budget', 'Budget alert', 'At 80% of a trip’s budget, then if it goes over'], ['voyage', 'Before departure', 'The day before, a little “have a great trip” note with a reminder']];
+  const prefs = () => Object.assign({ defis: true, social: true, amis: true, budget: true, voyage: true }, (typeof SETTINGS !== 'undefined' && SETTINGS && SETTINGS.push_prefs) || {});
   ACT.setNotifs = async () => {
     const on = await window.pushReady(), p = prefs();
     let head;

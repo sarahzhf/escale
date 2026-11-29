@@ -73,6 +73,7 @@ function signupQuestions(step) {
       try {
         const row = { user_id: ME.id, lang: SETTINGS.lang || LANG, source: A.source, source_detail: A.source_detail || null, frequency: A.frequency, interests: A.interests, currency: A.currency };
         const { error } = await sb.from('signup_answers').upsert(row); if (error) throw error;
+        try { localStorage.setItem('escale:cur', A.currency); } catch (_) { }
         const r2 = await sb.from('account_settings').update({ signup_done: true }).eq('user_id', ME.id); if (r2.error) throw r2.error;
         SETTINGS.signup_done = true; writeCache(); try { sessionStorage.removeItem(QZ_KEY); } catch (_) { }
         busy(ok, false); afterLogin(true);
@@ -103,3 +104,20 @@ function addLangBtn(g) {
 }
 { const sg = showGate; showGate = (html, mount) => sg(html, g => { addLangBtn(g); if (mount) mount(g); }); }
 addLangBtn($('gate')); // écran déjà affiché avant le chargement de ce fichier
+
+/* ---------- v2.17 : devise d'affichage ---------- */
+const CUR_MAIN = ['EUR', 'USD', 'GBP', 'CHF', 'CAD', 'MAD', 'DZD', 'TND', 'XOF', 'AED', 'JPY', 'AUD'];
+async function curLoad() { // au premier lancement sur cet appareil : la devise choisie à l'inscription
+  try { if (!ME || localStorage.getItem('escale:cur')) return; const { data } = await sb.from('signup_answers').select('currency').eq('user_id', ME.id).maybeSingle();
+    if (data && data.currency && /^[A-Z]{3}$/.test(data.currency)) { localStorage.setItem('escale:cur', data.currency); if (data.currency !== 'EUR' && typeof refresh === 'function') refresh(); } } catch (_) { }
+}
+ACT.setCur = () => { const cur = dispCur(), nm = c => { try { return new Intl.DisplayNames([LANG === 'en' ? 'en' : 'fr'], { type: 'currency' }).of(c); } catch (_) { return c; } };
+  const all = (() => { try { return Intl.supportedValuesOf('currency'); } catch (_) { return []; } })();
+  openPanel(`<h2>Currency</h2><p class="small">Amounts are shown in this currency, converted at today's rate. Your expenses stay saved in the currency you paid in.</p>
+    <div class="qopts cur" role="radiogroup">${CUR_MAIN.map(c => `<button type="button" class="qopt${c === cur ? ' on' : ''}" data-cur="${c}" role="radio" aria-checked="${c === cur}"><span>${esc(nm(c))} (${esc(curSym(c))})</span>${SV.check}</button>`).join('')}</div>
+    ${all.length ? `<label class="fld"><span>Another currency</span><select id="cur-o"><option value="">Choose from the list</option>${all.filter(c => !CUR_MAIN.includes(c)).map(c => `<option value="${c}" ${c === cur ? 'selected' : ''}>${esc(nm(c))} (${c})</option>`).join('')}</select></label>` : ''}${CLOSE()}`, p => {
+    const set = async c => { if (!c) return; try { localStorage.setItem('escale:cur', c); } catch (_) { }
+      try { if (ME) await sb.from('signup_answers').update({ currency: c }).eq('user_id', ME.id); } catch (_) { }
+      if (typeof loadRates === 'function') loadRates(); closePanel(); refresh(); toast(`Amounts shown in ${nm(c)}`); };
+    p.querySelectorAll('[data-cur]').forEach(b => b.onclick = () => set(b.dataset.cur)); const o = p.querySelector('#cur-o'); if (o) o.onchange = () => set(o.value);
+  }); };

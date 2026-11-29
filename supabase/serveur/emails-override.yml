@@ -1,0 +1,13 @@
+# Eskalys : e-mails bilingues (français ou anglais selon la langue du compte) pour le Supabase du serveur.
+# Les modèles sont lus sur le site publié (dossier supabase/emails). __SITE__ est remplacé par l'adresse du site.
+services:
+  auth:
+    environment:
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: "__SITE__/supabase/emails/confirmation.html"
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: "__SITE__/supabase/emails/recovery.html"
+      GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGE: "__SITE__/supabase/emails/email_change.html"
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: "__SITE__/supabase/emails/magic_link.html"
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "Confirme ton compte Eskalys / Confirm your Eskalys account"
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: "Nouveau mot de passe Eskalys / New Eskalys password"
+      GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: "Confirme ta nouvelle adresse / Confirm your new address"
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: "Ton lien de connexion Eskalys / Your Eskalys login link"

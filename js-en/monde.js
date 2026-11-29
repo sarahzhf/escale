@@ -17,7 +17,7 @@ const CONT_N = { 'Europe': 44, 'Africa': 54, 'Asia': 48, 'Americas': 35, 'Oceani
 function homeOf() { const h = typeof SETTINGS !== 'undefined' && SETTINGS && SETTINGS.home && COUNTRIES[SETTINGS.home.cc] ? SETTINGS.home : { cc: 'FR', n: 'Paris' };
   return { ...h, ll: placeLL(h.n, h.cc) || COUNTRIES[h.cc].ll }; }
 function worldStats() {
-  const H = homeOf(), done = S.trips.filter(t => !info(t).futur), cc = new Set(done.map(t => t.pays).filter(k => COUNTRIES[k]));
+  const H = homeOf(), done = S.trips.filter(t => !info(t).futur), cc = new Set(done.flatMap(paysOf).filter(k => COUNTRIES[k]));
   let days = 0, km = 0, far = null;
   done.forEach(t => { const f = info(t); days += f.enCours ? f.jour : f.jours;
     const pts = tripPlaces(t).map(p => p.ll); if (!pts.length) pts.push(tripLL(t));

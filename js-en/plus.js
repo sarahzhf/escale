@@ -148,7 +148,7 @@
       <em>${n ? [P.length && `${P.length} ticket${P.length !== 1 ? 's' : ''}`, Dc.length && `${Dc.length} file${Dc.length !== 1 ? 's' : ''}`].filter(Boolean).join(', ') + ', private' : 'Tickets, bookings, insurance: all in one place, private'}</em></span>${SV.right}</button>`;
   };
   function docRow(t, x) {
-    return `<button class="docrow" data-act="docOpen" data-trip="${t.id}" data-id="${x.id}"><i>${/^image\//.test(x.mime || 'image/') ? IMG(x.p, '') : W_IC.file}</i><span><b>${esc(x.name || 'Document')}</b><em>${esc(DOC_CATS[x.cat] || 'Other')}${x.at ? ', added on ' + fd(x.at.slice(0, 10)) : ''}</em></span>${SV.right}</button>`;
+    return `<button class="docrow" data-act="docOpen" data-trip="${t.id}" data-id="${x.id}"><i>${/^image\//.test(x.mime || 'image/') ? IMG(x.p, '') : W_IC.file}</i><span><b>${esc(x.name || 'Document')}${x.bc ? ' <span class="doc-qr">Code</span>' : ''}</b><em>${esc(DOC_CATS[x.cat] || 'Other')}${x.at ? ', added on ' + fd(x.at.slice(0, 10)) : ''}</em></span>${SV.right}</button>`;
   }
   ACT.coffre = d => { const t = trip(d.trip); if (!t) return;
     const P = passesOf(t), Dc = docsOf(t);
@@ -175,7 +175,10 @@
         i.onchange = async () => { const file = i.files && i.files[0]; if (!file) return; const btn = p.querySelector('#dc-f');
           if (file.size > 10e6) { toast('File too large (10 MB maximum)'); return; }
           const pdf = /pdf/.test(file.type) || /\.pdf$/i.test(file.name);
-          btn.disabled = true; btn.firstChild.textContent = 'Uploading the document…';
+          btn.disabled = true; btn.firstChild.textContent = 'Looking for a code to show…';
+          // v2.18 : le QR code (ou code-barres) du document est lu sur le téléphone et redessiné net à l'ouverture, même hors connexion
+          const bc = typeof readCode === 'function' ? await readCode(file) : null;
+          btn.firstChild.textContent = 'Uploading the document…';
           try {
             let path;
             if (pdf) {
@@ -184,8 +187,8 @@
               if (error) throw new Error(isNetwork(error) ? 'No connection, try again later' : 'PDFs aren’t accepted yet: add a photo of the document');
             } else path = await uploadPhoto(file, 'docs', { max: 2200 });
             const name = (p.querySelector('#dc-n').value.trim() || file.name.replace(/\.[a-z0-9]+$/i, '') || 'Document').slice(0, 60);
-            ticketsOf(t).push({ id: uid(), kind: 'doc', cat, name, p: path, mime: pdf ? 'application/pdf' : 'image/jpeg', at: new Date().toISOString() });
-            save(); closePanel(); toast('Document saved in the folder'); setTimeout(() => { refresh(); ACT.coffre({ trip: t.id }); }, 360);
+            ticketsOf(t).push({ id: uid(), kind: 'doc', cat, name, p: path, mime: pdf ? 'application/pdf' : 'image/jpeg', at: new Date().toISOString(), ...(bc ? { bc } : {}) });
+            save(); closePanel(); toast(bc ? 'Document saved, its code is ready to show' : 'Document saved in the folder'); setTimeout(() => { refresh(); ACT.coffre({ trip: t.id }); }, 360);
           } catch (e) { btn.disabled = false; btn.firstChild.textContent = 'Choose a photo or a PDF'; toast(errMsg(e)); } };
         i.click(); };
     }, { nofocus: true });
@@ -193,9 +196,11 @@
   ACT.docOpen = async d => { const t = trip(d.trip), x = t && docsOf(t).find(k => k.id === d.id); if (!x) return;
     const isImg = /^image\//.test(x.mime || '');
     openPanel(`<h2>${esc(x.name || 'Document')}</h2><p class="small">${esc(DOC_CATS[x.cat] || 'Other')}</p>
+      ${x.bc && x.bc.t ? `<div class="bp-code real doc-code" data-bc="${esc(x.bc.t)}" data-f="${esc(x.bc.f)}" data-id="${esc(x.id)}"><div class="bp-real"></div><p>Code to show. Turn up your screen brightness for scanning.</p></div>` : ''}
       ${isImg ? `<div class="docview">${IMG(x.p, x.name || '')}</div>` : `<div class="docview pdf"><i>${W_IC.file}</i><span>PDF document</span></div>`}
       <button class="btn full" id="dc-o">${isImg ? 'Open full screen' : 'Open the PDF'}<i>${SV.arrow}</i></button>
       <button class="danger" id="dc-del">Delete this document</button>${CLOSE('Close')}`, p => {
+      if (x.bc && typeof bcHydrate === 'function') bcHydrate(p);
       p.querySelector('#dc-o').onclick = async () => { const w = window.open('', '_blank');
         const { data, error } = await sb.storage.from('media').createSignedUrl(x.p, 600);
         if (error || !data) { if (w) w.close(); toast(navigator.onLine ? 'Can’t open it' : 'No connection: the document will open when you’re back online'); return; }

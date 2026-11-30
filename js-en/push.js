@@ -58,6 +58,7 @@
     else if (to === 'defis') ACT.openChals();
     else if (to === 'amis') ACT.findFriends();
     else if (to === 'fil') go('fil');
+    else if (to === 'cartes' && ACT.cartes) ACT.cartes();
     return true;
   }
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.type === 'open' && typeof ME !== 'undefined' && ME) openTarget(e.data.url); });

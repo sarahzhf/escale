@@ -1,0 +1,152 @@
+/* Eskalys v2.18 : les cartes postales.
+   Pendant (ou après) un voyage, on choisit une photo du voyage ou on en prend une, on écrit un mot, on choisit ses amis.
+   Le recto montre la photo et « Bons baisers de … », le verso le message, le timbre, le cachet de la poste et les adresses.
+   On touche la carte pour la retourner. Les cartes reçues arrivent dans la boîte aux lettres (onglet Posts) et en notification. */
+'use strict';
+(() => {
+  const STYLES = [['creme', 'Cream'], ['kraft', 'Kraft'], ['azur', 'Air mail']];
+  const MAIL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>';
+  const FLIP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5"/><path d="M20 4v4.5h-4.5"/><path d="M20 12a8 8 0 0 1-13.7 5.6L4 15.5"/><path d="M4 20v-4.5h4.5"/></svg>';
+  const EN = () => typeof LANG !== 'undefined' && LANG === 'en';
+  const first = n => String(n || '').trim().split(/\s+/)[0] || '';
+  const msK = m => { const n = String(m || '').length; return n <= 110 ? 1 : n <= 170 ? .84 : n <= 230 ? .74 : .66; }; // le mot rétrécit pour tenir sur la carte
+  const dateTxt = iso => new Date(iso || Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+  /* cachet de la poste : deux cercles, le lieu et la date écrits en rond, et les ondes */
+  let pmN = 0;
+  function postmark(place, iso) { const id = 'pm' + (++pmN), txt = `${String(place || 'Eskalys').toUpperCase().slice(0, 22)} · ${dateTxt(iso).toUpperCase()}`;
+    return `<svg class="pc-pm" viewBox="0 0 120 64" aria-hidden="true"><defs><path id="${id}" d="M32 32m-21 0a21 21 0 1 1 42 0a21 21 0 1 1-42 0"/></defs>
+      <circle cx="32" cy="32" r="27" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="32" cy="32" r="16" fill="none" stroke="currentColor" stroke-width=".9"/>
+      <text font-size="6.4" letter-spacing=".6" fill="currentColor" font-family="'Josefin Sans', sans-serif" font-weight="600"><textPath href="#${id}" startOffset="1%">${esc(txt)}</textPath></text>
+      <text x="32" y="35" text-anchor="middle" font-size="7" font-family="'Playfair Display', serif" font-weight="700" fill="currentColor">✈</text>
+      ${[0, 1, 2, 3].map(i => `<path d="M62 ${18 + i * 9}c7-4 13 4 20 0s13 4 20 0 13 4 18 1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>`).join('')}</svg>`; }
+
+  /* la carte, recto et verso ; c : { photo, message, place, cc, style, from, to, at } */
+  function cardHTML(c, o = {}) {
+    const st = STYLES.some(([k]) => k === c.style) ? c.style : 'creme', pl = c.place || (c.cc && COUNTRIES[c.cc] ? COUNTRIES[c.cc].n : '');
+    return `<div class="pc pc-${st}${o.flip ? ' flip' : ''}"${o.still ? ' aria-hidden="true"' : ` role="button" tabindex="0" aria-label="Carte postale${pl ? ' de ' + esc(pl) : ''}, tap to flip it"`}>
+      <div class="pc-in">
+        <div class="pc-face pc-front">${c.photo ? IMG(c.photo, '') : `<span class="pc-nophoto">${SV.cam || ''}<em>Pick a photo</em></span>`}
+          ${pl ? `<span class="pc-greet"><i>Greetings from</i><b>${esc(pl)}</b></span>` : ''}</div>
+        <div class="pc-face pc-back">
+          <div class="pc-l"><small>Postcard</small><b class="pc-title">${pl ? esc(pl) : 'Eskalys'}</b>
+            <p class="pc-msg" style="--ms:${msK(c.message)}">${c.message ? esc(c.message) : '<span class="pc-ph">Your little note…</span>'}</p></div>
+          <div class="pc-r"><div class="pc-stamp">${c.photo ? IMG(c.photo, '') : ''}<span class="pc-stamp-cc">${c.cc ? flag(c.cc) : ''}</span></div>${postmark(pl, c.at)}
+            <p class="pc-addr"><span>${EN() ? 'To' : 'À'}</span>${esc(c.to || '…')}</p><p class="pc-addr"><span>${EN() ? 'From' : 'De'}</span>${esc(c.from || '')}</p></div>
+        </div>
+      </div></div>`;
+  }
+  // retourner une carte (avec un petit envol)
+  const flipCard = el => { if (!el) return; el.classList.toggle('flip'); el.classList.remove('lift'); void el.offsetWidth; el.classList.add('lift'); };
+  window.postcardHTML = cardHTML;
+
+  /* ---------- écrire une carte ---------- */
+  const photosOf = t => t ? [...new Set([t.cover, ...(t.entrees || []).flatMap(e => [...(e.photos || []), ...(e.st || []).filter(s => s.k === 'f' && s.p).map(s => s.p)])].filter(Boolean))].slice(0, 40) : [];
+  const curTrip = () => { const L = (S.trips || []).slice().sort((a, b) => String(b.du || '').localeCompare(String(a.du || ''))); return L.find(t => info(t).enCours) || L.find(t => !info(t).futur) || L[0] || null; };
+  ACT.carteNew = async d => {
+    const t = (d && d.trip && trip(d.trip)) || curTrip(), P = photosOf(t);
+    const c = { photo: P[0] || '', file: null, message: '', place: t ? String(t.ville || '').split(',')[0].trim() || (COUNTRIES[t.pays] || {}).n || '' : '', cc: t ? t.pays : '', style: 'creme', from: first(PROFILE && PROFILE.display_name), to: '', at: new Date().toISOString() };
+    const pick = new Set(d && d.to ? [d.to] : []); let friends = null;
+    openPanel(`<h2>A postcard</h2><p class="small">Pick a photo, write a little note and send it to your friends. Tap the card to flip it.</p>
+      <div class="pc-stage" id="pcPrev"></div>
+      <p class="setsec">The photo</p><div class="pc-photos" id="pcPh"></div>
+      <label class="fld"><span>Greetings from</span><input id="pcPl" maxlength="40" value="${esc(c.place)}" placeholder="E.g. Lisbon"></label>
+      <label class="fld"><span>Your message</span><textarea id="pcMsg" maxlength="300" rows="3" placeholder="The sun is out, the food is amazing, thinking of you!"></textarea></label>
+      <p class="setsec">Style</p><div class="seg wide" id="pcSt">${STYLES.map(([k, n]) => `<button type="button" data-s="${k}" class="${k === c.style ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <p class="setsec">To whom?</p><div class="pc-friends" id="pcFr"><p class="small">Loading your friends…</p></div>
+      <button class="btn full" id="pcGo" disabled>Pick at least one friend<i>${SV.arrow}</i></button>${CLOSE()}`, p => {
+      const prev = () => { const was = p.querySelector('#pcPrev .pc'), fl = was && was.classList.contains('flip');
+        p.querySelector('#pcPrev').innerHTML = cardHTML({ ...c, photo: c.file ? '' : c.photo, to: pick.size ? [...pick].map(id => first((friends || []).find(f => f.id === id)?.display_name)).join(', ') : '' }, { flip: fl });
+        if (c.file) { const f = p.querySelector('#pcPrev .pc-front'), s = p.querySelector('#pcPrev .pc-stamp'), u = URL.createObjectURL(c.file);
+          f.querySelector('.pc-nophoto')?.remove(); f.insertAdjacentHTML('afterbegin', `<img src="${u}" alt="">`); s.insertAdjacentHTML('afterbegin', `<img src="${u}" alt="">`); } };
+      const phRow = () => { p.querySelector('#pcPh').innerHTML = `<button type="button" class="pc-add" id="pcNew">${SV.cam || SV.plus}<em>New</em></button>`
+          + (c.file ? `<button type="button" class="on" data-f="1"><img src="${URL.createObjectURL(c.file)}" alt=""></button>` : '')
+          + P.map(x => `<button type="button" class="${!c.file && x === c.photo ? 'on' : ''}" data-p="${esc(x)}">${IMG(x, '')}</button>`).join('');
+        p.querySelectorAll('#pcPh [data-p]').forEach(b => b.onclick = () => { c.photo = b.dataset.p; c.file = null; phRow(); prev(); });
+        p.querySelector('#pcNew').onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
+          i.onchange = () => { const f = i.files && i.files[0]; if (!f) return; c.file = f; phRow(); prev(); }; i.click(); }; };
+      const goBtn = () => { const b = p.querySelector('#pcGo'), n = pick.size; b.disabled = !n || (!c.photo && !c.file);
+        b.firstChild.textContent = !c.photo && !c.file ? 'Pick a photo' : !n ? 'Pick at least one friend' : n > 1 ? `Send to ${n} friends` : `Send to ${first((friends || []).find(f => pick.has(f.id))?.display_name)}`; };
+      p.querySelector('#pcPrev').onclick = () => flipCard(p.querySelector('#pcPrev .pc'));
+      p.querySelector('#pcPl').oninput = e => { c.place = e.target.value.trim(); prev(); };
+      p.querySelector('#pcMsg').oninput = e => { c.message = e.target.value; const m = p.querySelector('#pcPrev .pc-msg'); if (m) { m.innerHTML = c.message ? esc(c.message) : '<span class="pc-ph">Your little note…</span>'; m.style.setProperty('--ms', msK(c.message)); }
+        const card = p.querySelector('#pcPrev .pc'); if (card && !card.classList.contains('flip')) flipCard(card); };
+      p.querySelectorAll('#pcSt button').forEach(b => b.onclick = () => { c.style = b.dataset.s; p.querySelectorAll('#pcSt button').forEach(x => x.classList.toggle('on', x === b)); prev(); });
+      phRow(); prev(); goBtn();
+      rpc('my_friends').then(L => { friends = (L || []).filter(f => f.relation === 'friend'); const box = p.querySelector('#pcFr'); if (!box) return;
+        box.innerHTML = friends.length ? friends.map(f => `<button type="button" class="pc-fr ${pick.has(f.id) ? 'on' : ''}" data-u="${f.id}">${avatar(f)}<b>${esc(first(f.display_name))}</b><i>${SV.check}</i></button>`).join('')
+          : `<p class="small">Add some friends first to send them postcards.</p><button type="button" class="btn2" data-act="findFriends">Find friends</button>`;
+        box.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { const id = b.dataset.u; pick.has(id) ? pick.delete(id) : pick.add(id); b.classList.toggle('on', pick.has(id)); prev(); goBtn(); });
+        prev(); goBtn(); }).catch(() => { const box = p.querySelector('#pcFr'); if (box) box.innerHTML = `<p class="small">${navigator.onLine ? 'Couldn\'t load your friends, try again in a moment.' : 'No connection: send the card once you\'re back online.'}</p>`; });
+      p.querySelector('#pcGo').onclick = async () => { const b = p.querySelector('#pcGo'); if (b.disabled) return; b.disabled = true; b.firstChild.textContent = 'Off to the post office…';
+        try {
+          let path;
+          if (c.file) path = await uploadPhoto(c.file, 'cartes', { max: 1800 });
+          else { path = `${ME.id}/cartes/${uid().replace(/-/g, '')}.jpg`; const { error } = await sb.storage.from('media').copy(c.photo, path);
+            if (error) throw new Error(isNetwork(error) ? 'No connection, try again later' : 'The photo couldn\'t be prepared, pick another one'); }
+          const n = await rpc('send_postcard', { p_to: [...pick], p_photo: path, p_message: c.message.trim().slice(0, 300), p_place: c.place || null, p_country: c.cc || null, p_style: c.style });
+          closePanel(); toast(n > 1 ? `Postcard sent to ${n} friends` : 'Postcard sent ✉️');
+        } catch (e) { b.disabled = false; goBtn(); toast(errMsg(e)); } };
+    }, { nofocus: true });
+  };
+
+  /* ---------- la boîte aux lettres ---------- */
+  const SEL = 'id,from_id,to_id,photo,message,place,country_code,style,created_at,read_at,sender:profiles!postcards_from_id_fkey(id,display_name,avatar_path),receiver:profiles!postcards_to_id_fkey(id,display_name,avatar_path)';
+  const norm_ = r => ({ id: r.id, photo: r.photo, message: r.message, place: r.place, cc: r.country_code, style: r.style, at: r.created_at, read: !!r.read_at, mine: r.from_id === ME.id,
+    from: first(r.sender && r.sender.display_name), to: first(r.receiver && r.receiver.display_name), fromU: r.sender, toU: r.receiver, from_id: r.from_id });
+  let BOX = { tab: 'in', L: [] };
+  async function loadBox() { const col = BOX.tab === 'in' ? 'to_id' : 'from_id';
+    const { data, error } = await sb.from('postcards').select(SEL).eq(col, ME.id).order('created_at', { ascending: false }).limit(60); if (error) throw error; BOX.L = (data || []).map(norm_); return BOX.L; }
+  const miniHTML = c => `<button class="pc-mini ${!c.mine && !c.read ? 'new' : ''}" data-act="carteOpen" data-id="${c.id}">${cardHTML(c, { still: 1 })}<span class="pc-cap"><b>${esc(c.mine ? 'À ' + c.to : c.from)}</b><em>${esc(c.place || '')}${c.place ? ', ' : ''}${ago(c.at)}</em></span>${!c.mine && !c.read ? '<i class="pc-seal">New</i>' : ''}</button>`;
+  ACT.cartes = async d => { BOX.tab = d && d.tab === 'out' ? 'out' : 'in';
+    openPanel(`<div class="pc-boxh"><h2>Postcards</h2><button class="btn2" data-act="carteNew">${SV.plus}Write</button></div>
+      <div class="seg wide" id="pcTabs"><button type="button" data-t="in" class="${BOX.tab === 'in' ? 'on' : ''}">Received</button><button type="button" data-t="out" class="${BOX.tab === 'out' ? 'on' : ''}">Sent</button></div>
+      <div class="pc-list" id="pcList"><p class="small">Opening your mailbox…</p></div>${CLOSE('Close')}`, p => {
+      const fill = async () => { const box = p.querySelector('#pcList'); try { const L = await loadBox();
+          box.innerHTML = L.length ? L.map(miniHTML).join('') : `<div class="pc-empty">${MAIL}<b>${BOX.tab === 'in' ? 'No postcards yet' : 'No postcards sent'}</b><span>${BOX.tab === 'in' ? 'When a friend sends you a travel postcard, it will land here.' : 'During your trip, send a card with your best photo.'}</span></div>`;
+        } catch (_) { box.innerHTML = `<p class="small">${navigator.onLine ? 'The mailbox isn\'t answering, try again in a moment.' : 'No connection to open your mailbox.'}</p>`; } };
+      p.querySelectorAll('#pcTabs button').forEach(b => b.onclick = () => { BOX.tab = b.dataset.t; p.querySelectorAll('#pcTabs button').forEach(x => x.classList.toggle('on', x === b)); fill(); });
+      fill(); }, { nofocus: true }); };
+
+  /* ---------- une carte en grand : elle arrive, on la retourne ---------- */
+  ACT.carteOpen = async d => { let c = BOX.L.find(x => x.id === d.id);
+    if (!c) { try { const { data } = await sb.from('postcards').select(SEL).eq('id', d.id).maybeSingle(); if (data) c = norm_(data); } catch (_) { } }
+    if (!c) { toast('Card not found'); return; }
+    closePanel(); let v = $('pcView'); if (!v) { v = document.createElement('div'); v.id = 'pcView'; $('phone').appendChild(v); }
+    v.className = 'pc-view'; v.hidden = false;
+    v.innerHTML = `<button class="pc-x" data-act="carteClose" aria-label="Close">${SV.x}</button>
+      <p class="pc-who">${c.mine ? `Your card for <b>${esc(c.to)}</b>` : `<b>${esc(c.from)}</b> sent you a card`}<em>${esc(dateTxt(c.at))}</em></p>
+      <div class="pc-big">${cardHTML(c)}</div>
+      <p class="pc-hint">${FLIP}Tap the card to flip it</p>
+      <div class="pc-acts">${c.mine ? '' : `<button class="btn" data-act="carteNew" data-to="${esc(c.from_id)}">Reply with a card</button>`}<button class="btn2" data-act="carteDel" data-id="${c.id}">${c.mine ? 'Remove' : 'Put away'}</button></div>`;
+    const card = v.querySelector('.pc'); card.onclick = () => flipCard(card);
+    card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipCard(card); } };
+    requestAnimationFrame(() => v.classList.add('on'));
+    if (!c.mine && !c.read) { c.read = true; rpc('postcard_read', { p_id: c.id }).then(() => { if (typeof updateBadges === 'function') updateBadges(true); mailBadge(); }).catch(() => { }); }
+  };
+  ACT.carteClose = () => { const v = $('pcView'); if (!v) return; v.classList.remove('on'); setTimeout(() => { if (!v.classList.contains('on')) { v.hidden = true; v.innerHTML = ''; } }, 320); };
+  ACT.carteDel = async d => { const b = document.querySelector(`#pcView [data-act="carteDel"]`);
+    if (b && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to confirm'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Put away'; } }, 3000); return; }
+    const { error } = await sb.from('postcards').delete().eq('id', d.id); if (error) { toast(errMsg(error)); return; }
+    BOX.L = BOX.L.filter(x => x.id !== d.id); ACT.carteClose(); toast('Card put away'); };
+  // depuis l'aperçu en grand : « Répondre » ferme la carte avant d'ouvrir l'écriture
+  { const n0 = ACT.carteNew; ACT.carteNew = d => { const v = $('pcView'); if (v && !v.hidden) { ACT.carteClose(); setTimeout(() => n0(d), 330); } else n0(d); }; }
+
+  /* ---------- où on les trouve ---------- */
+  // pastille de la boîte aux lettres dans l'onglet Posts
+  async function mailBadge() { const b = $('mailBadge'); if (!b || !ME) return;
+    try { const { count } = await sb.from('postcards').select('id', { count: 'exact', head: true }).eq('to_id', ME.id).is('read_at', null); b.hidden = !count; b.textContent = count > 9 ? '9+' : count; } catch (_) { } }
+  { const rf = renderFil; renderFil = async function (more) { const r = await rf.apply(this, arguments);
+      if (!more) { const h = document.querySelector('#s-fil .fhead .r'); if (h && !h.querySelector('[data-act="cartes"]')) h.insertAdjacentHTML('afterbegin', `<button class="iconbtn" data-act="cartes" aria-label="Postcards">${MAIL}<span class="bdg" id="mailBadge" hidden></span></button>`); mailBadge(); }
+      return r; }; }
+  // dans un voyage en cours ou passé : « Envoyer une carte postale »
+  { const tl = tripLinksHTML; tripLinksHTML = t => { const h = tl(t), f = info(t); if (f.futur) return h;
+      const btn = `<button data-act="carteNew" data-trip="${t.id}">${MAIL}<span><b>Send a postcard</b><em>Your best photo of ${esc(place(t))}, for your friends</em></span>${SV.chev}</button>`;
+      return h ? h.replace(/<\/div>$/, btn + '</div>') : `<div class="tlinks">${btn}</div>`; }; }
+  // la notification ouvre la dernière carte de cet ami
+  if (typeof NK !== 'undefined') NK.postcard = 'sent you a postcard';
+  { const on = ACT.openNotif; ACT.openNotif = async d => { if (d.k !== 'postcard') return on(d); closePanel();
+      try { const { data } = await sb.from('postcards').select('id').eq('to_id', ME.id).eq('from_id', d.u).order('created_at', { ascending: false }).limit(1);
+        if (data && data[0]) { setTimeout(() => ACT.carteOpen({ id: data[0].id }), 380); return; } } catch (_) { }
+      setTimeout(() => ACT.cartes(), 380); }; }
+})();

@@ -23,6 +23,7 @@ function message(kind: string, who: string, place: string | null, post: string |
     case "comment": return { cat: "social", title: en ? "New comment" : "Nouveau commentaire", body: en ? `${who} commented on your post` : `${who} a commenté ta publication`, url: post ? `/?post=${post}` : "/?go=fil" };
     case "friend_request": return { cat: "amis", title: en ? "Friend request" : "Demande d'ami", body: en ? `${who} wants to be your friend` : `${who} veut devenir ton ami`, url: "/?go=amis" };
     case "friend_accept": return { cat: "amis", title: en ? "New friend" : "Nouvel ami", body: en ? `${who} accepted your friend request` : `${who} a accepté ta demande d'ami`, url: "/?go=amis" };
+    case "postcard": return { cat: "amis", title: en ? "You've got mail ✉️" : "Une carte postale ✉️", body: en ? `${who} sent you a postcard` : `${who} t'a envoyé une carte postale`, url: "/?go=cartes" };
     default: return null;
   }
 }

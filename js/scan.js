@@ -37,10 +37,20 @@ async function pdfCanvases(file) { await loadScript('vendor/pdf/pdf.min.js'); co
   const doc = await lib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise, out = [];
   for (let i = 1; i <= Math.min(doc.numPages, 3); i++) { const pg = await doc.getPage(i), vp = pg.getViewport({ scale: 3 }); const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
     await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; out.push(c); } return out; }
-async function readCode(file) { try { const Z = await zx(), opts = { formats: BC_FORMATS, tryHarder: true, maxNumberOfSymbols: 1 };
-    const srcs = /pdf/.test(file.type) || /\.pdf$/i.test(file.name) ? (await pdfCanvases(file)).map(c => c.getContext('2d').getImageData(0, 0, c.width, c.height)) : [file];
-    for (const src of srcs) { const r = (await Z.readBarcodes(src, opts)).find(x => x.isValid && x.text); if (r) return { f: r.format, t: String(r.text).slice(0, 2000) }; }
+async function readCode(file) { try { const Z = await zx(), opts = { formats: BC_FORMATS, tryHarder: true, tryRotate: true, tryInvert: true, maxNumberOfSymbols: 1 };
+    const pdf = /pdf/.test(file.type) || /\.pdf$/i.test(file.name), cvs = pdf ? await pdfCanvases(file) : [await fileCanvas(file)];
+    const hit = async src => { const r = (await Z.readBarcodes(src, opts)).find(x => x.isValid && x.text); return r ? { f: r.format, t: String(r.text).slice(0, 2000) } : null; };
+    for (const c of cvs) { const r = await hit(c.getContext('2d').getImageData(0, 0, c.width, c.height)); if (r) return r; }
+    // v2.18 : billet pris en photo de travers (le PDF417 des cartes d'embarquement ne supporte pas l'inclinaison) :
+    // on redresse l'image par pas de 8° jusqu'à 40°, en niveaux de gris bien contrastés
+    for (const c of cvs) for (const deg of [-8, 8, -16, 16, -24, 24, -32, 32, -40, 40]) { const r = await hit(turned(c, deg)); if (r) return r; }
   } catch (_) { } return null; }
+async function fileCanvas(file) { const u = URL.createObjectURL(file); try { const img = new Image(); img.src = u; await img.decode();
+    const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c; } finally { URL.revokeObjectURL(u); } }
+function turned(src, deg) { const a = deg * Math.PI / 180, W = src.width, H = src.height, w = Math.ceil(Math.abs(W * Math.cos(a)) + Math.abs(H * Math.sin(a))), h = Math.ceil(Math.abs(W * Math.sin(a)) + Math.abs(H * Math.cos(a)));
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  g.filter = 'grayscale(1) contrast(1.6)'; g.translate(w / 2, h / 2); g.rotate(a); g.drawImage(src, -W / 2, -H / 2); return g.getImageData(0, 0, w, h); }
 /** Carte d'embarquement (norme IATA BCBP) : remplit les cases vides du billet avec ce que dit le code. */
 function bcbpFill(k, txt) { if (!/^M[1-4]/.test(txt) || txt.length < 58) return k; const g = (a, b) => txt.slice(a, b).trim();
   const nm = g(2, 22).split('/'), set = (f, v) => { if (v && !k[f]) k[f] = v; };
@@ -52,7 +62,10 @@ async function bcHydrate(root) { const els = (root || document).querySelectorAll
     try { svg = localStorage.getItem(bcCacheKey(k)); } catch (_) { }
     if (!svg) try { const Z = await zx(), w = await Z.writeBarcode(k.bc.t, { format: k.bc.f, scale: k.bc.f === 'PDF417' ? 2 : 4, addQuietZones: true }); svg = w.svg || null;
       if (svg) try { localStorage.setItem(bcCacheKey(k), svg); } catch (_) { } } catch (_) { }
-    const box = el.querySelector('.bp-real'); if (box) box.innerHTML = svg || '<em>Code indisponible hors connexion, ouvre ton billet d’origine</em>'; } }
+    const box = el.querySelector('.bp-real'); if (!box) continue; box.innerHTML = svg || '<em>Code indisponible hors connexion, ouvre ton billet d’origine</em>';
+    // le dessin du code s'adapte à la largeur (sans viewBox, il garderait sa petite taille d'origine)
+    const g = box.querySelector('svg'); if (g && !g.getAttribute('viewBox')) { const w = parseFloat(g.getAttribute('width')), h = parseFloat(g.getAttribute('height'));
+      if (w && h) { g.setAttribute('viewBox', `0 0 ${w} ${h}`); g.removeAttribute('width'); g.removeAttribute('height'); g.setAttribute('shape-rendering', 'crispEdges'); g.style.aspectRatio = `${w} / ${h}`; } } } }
 
 /* ---------- analyse d'un ticket de caisse ---------- */
 const MONTHS = { janv: 1, jan: 1, fevr: 2, fev: 2, feb: 2, mars: 3, mar: 3, avr: 4, apr: 4, mai: 5, may: 5, juin: 6, jun: 6, juil: 7, jul: 7, aout: 8, aug: 8, sept: 9, sep: 9, oct: 10, nov: 11, dec: 12 };

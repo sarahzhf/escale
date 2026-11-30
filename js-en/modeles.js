@@ -90,7 +90,7 @@
       lt('l', 236, 352, '36 POSES', 'label', '#1d1c1a', 4),
       ph('r', 80, 300, 120, 'paysage', 'film', -3), ph('r', 222, 300, 100, 'portrait', 'film', 4), dd('r', 150, 398, 'sparkles', 24, '#B07A2A')] },
     { k: 'carte', n: 'Postcard', pro: 1, paper: 'kraft', font: 'calligraphie', pal: ['#CDAF86', '#6E1F2A', '#FBF6EA'], el: () => [
-      tx('l', 40, 42, 'Bons baisers de', 'Your title', 'romantique', '#6E1F2A', 28, 26), tx('l', 60, 82, '', 'your destination', 'oldmoney', '#3a2c1c', 26, 30),
+      tx('l', 40, 42, 'Greetings from', 'Your title', 'romantique', '#6E1F2A', 28, 26), tx('l', 60, 82, '', 'your destination', 'oldmoney', '#3a2c1c', 26, 30),
       tp('l', 150, 152, W.jaune, 60, -2), ph('l', 150, 228, 196, 'paysage', 'blanc', 1),
       ph('l', 62, 356, 64, 'portrait', 'timbre', -6), ph('l', 238, 358, 64, 'portrait', 'timbre', 5), st('l', 150, 372, 'cire-bordeaux-rose', 46),
       ph('r', 64, 296, 74, 'portrait', 'timbre', -4), ph('r', 150, 290, 74, 'portrait', 'timbre', 3), ph('r', 236, 298, 74, 'portrait', 'timbre', -3),

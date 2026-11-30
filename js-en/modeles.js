@@ -97,7 +97,7 @@
       st('r', 70, 392, 'empreinte-cramoisi', 40, -10), dd('r', 236, 394, 'envelope', 26, '#6E1F2A', 6)] },
     { k: 'top5', n: 'Nos favoris', pro: 1, paper: 'blanc', font: 'oldmoney', pal: ['#6E1F2A', '#F5EEDF', '#C9A15A'], el: () => [
       tx('l', 30, 42, 'Nos favoris', 'Your title', 'oldmoney', '#6E1F2A', 34, 20),
-      ...[0, 1, 2, 3, 4].flatMap(i => { const y = 122 + i * 58; return [tx('l', 22, y - 24, String(i + 1), '', 'oldmoney', '#6E1F2A', 34, 3), ph('l', 84, y, 46, 'carre', 'rond'), tx('l', 120, y - 18, '', 'the place name', 'oldmoney', '#2a2320', 16, 26)]; }),
+      ...[0, 1, 2, 3, 4].flatMap(i => { const y = 124 + i * 58; return [tx('l', 20, y - 24, String(i + 1), '', 'oldmoney', '#6E1F2A', 34, 3), ph('l', 82, y, 52, 'carre', 'rond'), tx('l', 122, y - 18, '', 'the place name', 'oldmoney', '#2a2320', 16, 25)]; }),
       st('l', 262, 64, 'nd-ruban-rouge', 52, 8),
       ph('r', 70, 300, 86, 'carre', 'polaroid', -5), ph('r', 196, 288, 86, 'carre', 'polaroid', 5), st('r', 260, 380, 'baiser-bordeaux', 44, -12), st('r', 120, 394, 'cire-bordeaux-rose', 42)] },
     { k: 'gourmand', n: 'Good tables', pro: 1, paper: 'kraft', font: 'carnet', pal: ['#CDAF86', '#B8452C', '#2E5E3E'], el: () => [
@@ -246,11 +246,10 @@
       st('r', 22, 30, 'nd-satin-rose', 40, -14), st('r', 280, 30, 'nd-satin-rose', 40, 14)] },
     { k: 'raisons', n: 'Raisons de repartir', pro: 1, paper: 'blanc', font: 'oldmoney', pal: ['#E8A9B8', '#C26B7A', '#ffffff'], el: () => [
       tx('l', 24, 40, 'Quatre raisons', 'Your title', 'oldmoney', '#2a2320', 28, 20), tx('l', 60, 78, '… de repartir', '', 'romantique', '#C26B7A', 22, 26),
-      ...[0, 1, 2, 3].flatMap(i => { const y = 150 + i * 66; return [tx('l', 20, y - 26, String(i + 1), '', 'oldmoney', '#E8A9B8', 38, 3), tx('l', 62, y - 16, '', 'your reason…', 'carnet', '#5a4a52', 15, 20), ph('l', i % 2 ? 216 : 248, y, 62, 'carre', 'polaroid', i % 2 ? -6 : 6)]; }),
-      st('l', 34, 400, 'fl-fleur-rose', 44, -10), st('l', 150, 402, 'fl-pivoine-rose', 46), st('l', 270, 404, 'fl-cerisier', 46, 14),
-      st('r', 268, 236, 'nd2-vichy-rose', 52, 12),
-      ph('r', 58, 272, 80, 'carre', 'arrondi'), ph('r', 150, 262, 80, 'portrait', 'arrondi'), ph('r', 242, 276, 72, 'carre', 'arrondi'),
-      ph('r', 96, 362, 116, 'paysage', 'arrondi'), ph('r', 236, 360, 70, 'carre', 'arrondi'), st('r', 30, 404, 'fl-hibiscus-rouge', 46, -8)] },
+      ...[0, 1, 2, 3].flatMap(i => { const y = 140 + i * 62; return [tx('l', 20, y - 26, String(i + 1), '', 'oldmoney', '#E8A9B8', 38, 3), tx('l', 62, y - 16, '', 'your reason…', 'carnet', '#5a4a52', 15, 20), ph('l', i % 2 ? 216 : 248, y, 60, 'carre', 'polaroid', i % 2 ? -6 : 6)]; }),
+      st('l', 40, 394, 'fl-fleur-rose', 36, -10), st('l', 150, 396, 'fl-pivoine-rose', 38), st('l', 262, 396, 'fl-cerisier', 38, 14),
+      ph('r', 58, 232, 76, 'carre', 'arrondi'), ph('r', 150, 232, 76, 'portrait', 'arrondi'), ph('r', 242, 232, 76, 'carre', 'arrondi'), st('r', 270, 196, 'nd2-vichy-rose', 46, 12),
+      ph('r', 100, 338, 124, 'paysage', 'arrondi'), ph('r', 232, 338, 76, 'carre', 'arrondi'), st('r', 268, 398, 'fl-hibiscus-rouge', 40, -8)] },
     { k: 'rose', n: 'Powder pink', pro: 1, paper: 'rose', font: 'romantique', pal: ['#E9BCC3', '#b05a6a', '#F8E7E5'], el: () => [
       tx('l', 62, 42, 'Douceur', 'Your title', 'romantique', '#b05a6a', 38, 16),
       st('l', 92, 118, 'nd-satin-rose', 58), ph('l', 92, 204, 128, 'o', 'coeur-rose'),
@@ -373,11 +372,53 @@
     if (m.full) en.lay.full = 1; else delete en.lay.full;
     if (th) en.lay.th = th.k; else delete en.lay.th;
   }
+  /* ---------- géométrie : la page est posée hors écran à sa vraie taille (600 x 417), chaque élément est mesuré, puis
+     1) chaque masking tape se cale à cheval sur le bord haut de la photo qu'il tient (le tiers sur la photo, le reste au-dessus),
+     2) plus rien ne dépasse de sa page ni ne passe par-dessus la reliure. */
+  async function fitPage(en) {
+    const st = en.st || []; if (!st.length || typeof stickerHTML !== 'function') return;
+    const PW = 2 * PG_W, PH = PG_H, box = document.createElement('div');
+    box.className = 'gsp'; box.setAttribute('aria-hidden', 'true');
+    box.style.cssText = `--k:1;width:${PW}px;height:${PH}px;position:fixed;left:-20000px;top:0;visibility:hidden;pointer-events:none;contain:layout`;
+    box.innerHTML = `<div class="bk-spread" style="position:absolute;inset:0"><div class="bk-stk">${st.map((x, i) => x.k === 'i' ? '' : stickerHTML(x, i, true)).join('')}</div></div>`;
+    document.body.appendChild(box);
+    try {
+      // les stickers en image n'ont leur hauteur qu'une fois chargés
+      const imgs = [...box.querySelectorAll('img')].map(im => im.complete ? 0 : new Promise(ok => { im.onload = im.onerror = ok; }));
+      await Promise.race([Promise.all(imgs), new Promise(ok => setTimeout(ok, 2500))]);
+      if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise(ok => setTimeout(ok, 800))]);
+      const R = box.getBoundingClientRect();
+      const m = i => { const el = box.querySelector(`.stk[data-si="${i}"]`), c = el && (el.querySelector('.sx,.fp,figure,.stape,.sd,.se,.sb,.st,.sl,span') || el); if (!c) return null;
+        const r = c.getBoundingClientRect(); return r.width ? { l: r.left - R.left, t: r.top - R.top, r: r.right - R.left, b: r.bottom - R.top, w: r.width, h: r.height, el: c } : null; };
+      const move = (x, dx, dy) => { x.x = r1(x.x + dx / PW * 100); x.y = r1(x.y + dy / PH * 100); };
+      // 1) les tapes
+      const photos = st.map((x, i) => x.k === 'f' ? { i, x, R: m(i) } : null).filter(o => o && o.R);
+      st.forEach((x, i) => { if (x.k !== 'w') return; const T = m(i); if (!T) return; const cx = (T.l + T.r) / 2, cy = (T.t + T.b) / 2;
+        let best = null;
+        photos.forEach(P => { const p = P.R, pcx = (p.l + p.r) / 2; if (Math.abs(cx - pcx) > p.w * .42) return;
+          // le bord haut au droit du tape, photo inclinée comprise
+          const a = (+P.x.r || 0) * Math.PI / 180, H = p.el.offsetHeight * (+P.x.s || 1), top = (p.t + p.b) / 2 - H / 2 * Math.cos(a) + (cx - pcx) * Math.sin(a);
+          const gap = cy - top; if (gap < -60 || gap > p.h * .4) return;
+          if (!best || Math.abs(gap) < Math.abs(best.gap)) best = { gap, top, P: P.x }; });
+        if (best) { move(x, 0, best.top + T.h * .1 - cy); x._on = best.P; } });
+      // 2) chacun dans sa page, avec une petite marge ; la reliure reste libre
+      st.forEach((x, i) => { if (x.k === 'i') return; const B = m(i); if (!B) return; const cx = (B.l + B.r) / 2, right = cx >= PW / 2;
+        const L = right ? PW / 2 + 7 : 5, Rr = right ? PW - 5 : PW / 2 - 7, Tp = 4, Bt = PH - 6; let dx = 0, dy = 0;
+        if (B.w > Rr - L) dx = (L + Rr) / 2 - cx; else if (B.l < L) dx = L - B.l; else if (B.r > Rr) dx = Rr - B.r;
+        if (B.h > Bt - Tp) dy = (Tp + Bt) / 2 - (B.t + B.b) / 2; else if (B.t < Tp) dy = Tp - B.t; else if (B.b > Bt) dy = Bt - B.b;
+        if (dx || dy) move(x, dx, dy); });
+      // le tape passe par-dessus la photo qu'il tient
+      const tapes = st.filter(x => x._on); if (tapes.length) { const rest = st.filter(x => !x._on);
+        tapes.forEach(t => { const k = rest.indexOf(t._on); rest.splice(k < 0 ? rest.length : k + 1, 0, t); }); en.st = rest; }
+    } catch (e) { console.warn('fitPage', e); } finally { box.remove(); (en.st || []).forEach(x => { delete x._on; }); }
+  }
+  window.fitPage = fitPage;
   const hasDeco = en => (en.st || []).some(s => !(s.k === 'f' && s.p) && !(s.k === 'x' && String(s.v || '').trim() && !s.tpl));
   function apply(m) {
     const en = curEntry(); if (!en) return;
     if (hasDeco(en) && !confirm('This template replaces this page\'s decoration. Your photos and text are kept. Continue?')) return;
     applyTo(en, m); BK.sel = null; save(); bkRender(); enterEdit(); toast(`Template “ ${m.n} ” added: tap a slot for your photo`);
+    fitPage(en).then(() => { save(); if (BK) bkRender(); });
   }
 
   /* ---------- thèmes : tout le carnet d'un coup, chaque page avec sa propre mise en page ---------- */
@@ -402,7 +443,8 @@
     const file = [...th.mods];
     ents.forEach(en => { const txt = String(en.n || '').trim(), k = txt ? file.findIndex(x => !x.full) : 0;
       const m = k < 0 ? pick(th, 0, en) : file.splice(k, 1)[0]; if (k >= 0) file.push(m); applyTo(en, m, th); });
-    BK.sel = null; save(); bkRender(); enterEdit(); toast(`Theme “ ${th.n} ” applied to ${ents.length} page${ents.length !== 1 ? 's' : ''}`);
+    BK.sel = null; save(); bkRender(); enterEdit();
+    ents.reduce((p, en) => p.then(() => fitPage(en)), Promise.resolve()).then(() => { save(); if (BK) bkRender(); }); toast(`Theme “ ${th.n} ” applied to ${ents.length} page${ents.length !== 1 ? 's' : ''}`);
   }
   window.CARNET_THEMES = THEMES;
   // un thème par sa clé ; « m-xxx » = un seul modèle répété sur toutes les pages
@@ -426,6 +468,6 @@
         if (th) { let ch = 0; ents.forEach((en, i) => { if (en.lay && en.lay.mdl) return;
           const prev = i ? th.mods.findIndex(x => x.k === (ents[i - 1].lay || {}).mdl) : -1; // la mise en page qui suit celle de la page d'avant
           let m = th.mods[(prev + 1) % th.mods.length]; if (m.full && String(en.n || '').trim()) m = pick(th, prev + 1, en);
-          applyTo(en, m, th); ch = 1; }); if (ch) save(); } } } catch (e) { console.warn(e); }
+          applyTo(en, m, th); ch = 1; fitPage(en).then(() => { save(); if (BK) r0(); }); }); if (ch) save(); } } } catch (e) { console.warn(e); }
     return r0.apply(this, arguments); }; }
 })();

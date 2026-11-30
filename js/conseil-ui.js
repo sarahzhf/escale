@@ -119,7 +119,8 @@ ACT.cfStyle = d => { cfStyle = d.k || null; renderConseil(); };
 ACT.cfMonth = d => { cfMonth = +d.m || null; renderConseil(); };
 ACT.cfTab = d => { cfTab = d.k; $('s-conseil').scrollTop = 0; renderConseil(); };
 ACT.cfWish = d => { if (!COUNTRIES[d.c] || S.envies.some(w => w.pays === d.c)) return; S.envies.push({ id: uid(), pays: d.c, note: '' }); save(); toast(`${COUNTRIES[d.c].n} ajouté à tes envies`); const b = document.querySelector('#panel [data-act="cfWish"]'); if (b) { b.outerHTML = `<span class="small cf-inwish">${SV.heart}Dans tes envies</span>`; } if (current === 'conseil') renderConseil(); };
-ACT.cfTrip = d => { closePanel(); setTimeout(() => { tripSheet(); setTimeout(() => { const i = $('f-pays'); if (i) { i.value = COUNTRIES[d.c].n; i.dispatchEvent(new Event('input')); i.blur(); } }, 80); }, 360); };
+ACT.cfTrip = d => { closePanel(); setTimeout(() => { tripSheet(); setTimeout(() => { const i = $('f-pays'); if (i) { i.value = COUNTRIES[d.c].n; i.dispatchEvent(new Event('input')); i.blur(); }
+  const v = $('f-ville'); if (v && d.v) { v.value = d.v; v.dispatchEvent(new Event('input')); v.blur(); } }, 80); }, 360); };
 /** Fiche d'un pays. */
 ACT.cfOpen = d => { const cc = d.c, c = COUNTRIES[cc], D0 = DEST[cc], inc = INC[cc] || [], vol = flightH(cc), P = travelProfile(), wish = S.envies.some(w => w.pays === cc);
   const now = D(TODAY).getMonth() + 1, eu = typeof EU !== 'undefined' && EU.has(cc);
@@ -131,10 +132,8 @@ ACT.cfOpen = d => { const cc = d.c, c = COUNTRIES[cc], D0 = DEST[cc], inc = INC[
     <div class="sec"><h2>Quand partir</h2></div>
     <div class="cf-months">${MOIS.map((m, i) => `<span class="${D0.mois.includes(i + 1) ? 'ok' : ''} ${i + 1 === now ? 'now' : ''}" title="${m}">${m[0].toUpperCase()}</span>`).join('')}</div>
     <p class="small">Meilleure période : ${esc(moisTxt(D0.mois))}${D0.mois.includes(now) ? '. C\'est le bon moment.' : '.'}</p>
-    ${inc.length ? `<div class="sec"><h2>Les incontournables</h2></div><div class="cf-incl">${inc.map(([n, dsc, r]) => `<div><b>${esc(n)}</b>${dsc ? `<span>${esc(dsc)}</span>` : ''}${r ? '<em class="tagr">À réserver</em>' : ''}</div>`).join('')}</div>` : ''}
+    ${cfWhereHTML(cc, inc, P)}
     ${typeof foodOf === 'function' && foodOf(cc).length ? `<div class="sec"><h2>À goûter</h2></div><div class="cf-food">${foodOf(cc).map(x => `<div><span class="tagf">${esc(x.tl)}</span><b>${esc(x.n)}</b><span>${esc(x.d)}</span></div>`).join('')}</div>` : ''}
-    ${(() => { const vis = new Set(S.trips.filter(t => paysOf(t).includes(cc)).flatMap(t => String(t.ville || '').split(',').map(x => norm(x.trim())))), L = placesOf(cc).filter(n => !vis.has(norm(n)) && typeof cityIncOnly === 'function' && cityIncOnly(cc, n).length).slice(0, 8);
-      return L.length ? `<div class="sec"><h2>${P.seen.has(cc) ? 'Ce que tu n’as pas encore fait' : 'Villes et régions'}</h2></div><div class="cf-cities">${L.map(n => `<button data-act="simu" data-c="${cc}" data-v="${esc(n)}"><b>${esc(n)}</b><em>${esc(cityIncOnly(cc, n).slice(0, 2).map(x => x[0]).join(' · '))}</em></button>`).join('')}</div>` : ''; })()}
     <div class="sec"><h2>Entrer dans le pays</h2></div>
     <div class="ip-slot" data-c="${cc}"></div>
     <div class="sec"><h2>Bon à savoir</h2></div>
@@ -145,7 +144,30 @@ ACT.cfOpen = d => { const cc = d.c, c = COUNTRIES[cc], D0 = DEST[cc], inc = INC[
       : `<p class="small">Environ ${fmt(pjOf(cc))} par jour et par personne sur place, en milieu de gamme. ${PRIX_NOTE}.</p>`; })()}
     <div class="cf-sh-act"><button class="btn full" data-act="simu" data-c="${cc}">Simuler ce voyage<i>${SV.arrow}</i></button>
     <button class="btn2 wide" data-act="cfTrip" data-c="${cc}">Préparer ce voyage</button>
-    ${wish ? `<span class="small cf-inwish">${SV.heart}Dans tes envies</span>` : `<button class="btn2 wide" data-act="cfWish" data-c="${cc}">${SV.heart}Ajouter à mes envies</button>`}</div></div>${CLOSE('Fermer')}`, null, { nofocus: true }); };
+    ${wish ? `<span class="small cf-inwish">${SV.heart}Dans tes envies</span>` : `<button class="btn2 wide" data-act="cfWish" data-c="${cc}">${SV.heart}Ajouter à mes envies</button>`}</div></div>${CLOSE('Fermer')}`, p => cfWhereBind(p), { nofocus: true }); };
+
+/* v2.18 : « Où aller, quoi faire » : on choisit une ville (ou tout le pays) et on voit ce qu'il y a à y faire.
+   Tout le pays = les incontournables rangés sous leur ville, puis le reste du pays ; une ville = sa liste et de quoi la préparer. */
+function cfWhereHTML(cc, inc, P) {
+  const nm = n => norm(String(n || '')), vis = new Set(S.trips.filter(t => paysOf(t).includes(cc)).flatMap(t => String(t.ville || '').split(',').map(x => nm(x.trim()))));
+  const keys = Object.keys((typeof PLACES !== 'undefined' && PLACES[cc]) || {}).filter(k => typeof PLACE_DUP === 'undefined' || !PLACE_DUP.has(k));
+  const cities = [...new Set(keys.map(k => typeof placeName === 'function' ? placeName(k) : k))].map(n => ({ n, L: typeof cityIncOnly === 'function' ? cityIncOnly(cc, n) : [] })).filter(c => c.L.length).slice(0, 8);
+  if (!cities.length && !inc.length) return '';
+  const row = ([n, dsc, r]) => `<div><b>${esc(n)}</b>${dsc ? `<span>${esc(dsc)}</span>` : ''}${r ? '<em class="tagr">À réserver</em>' : ''}</div>`;
+  const used = new Set(cities.flatMap(c => c.L.map(x => nm(x[0])))), rest = inc.filter(x => !used.has(nm(x[0])));
+  const all = cities.length ? `${cities.slice(0, 5).map((c, k) => `<button class="cf-wh-city" data-wi="${k + 1}">${SV.pin || ''}<b>${esc(c.n)}</b>${vis.has(nm(c.n)) ? '<em class="tagv">Déjà vue</em>' : ''}<i>${c.L.length} idée${c.L.length > 1 ? 's' : ''}${SV.chev || ''}</i></button><div class="cf-incl">${c.L.slice(0, 2).map(row).join('')}</div>`).join('')}
+      ${rest.length ? `<h3 class="cf-wh-h">Ailleurs dans le pays</h3><div class="cf-incl">${rest.map(row).join('')}</div>` : ''}` : `<div class="cf-incl">${inc.map(row).join('')}</div>`;
+  const one = c => `<p class="small cf-wh-lead"><b>${esc(c.n)}</b> : ${c.L.length} idée${c.L.length > 1 ? 's' : ''}${vis.has(nm(c.n)) ? ', où tu es déjà allée' : ''}.</p><div class="cf-incl">${c.L.map(row).join('')}</div>
+      <div class="cf-wh-act"><button class="btn2" data-act="simu" data-c="${cc}" data-v="${esc(c.n)}">${SV.wallet || ''}Simuler ce voyage</button><button class="btn2" data-act="cfTrip" data-c="${cc}" data-v="${esc(c.n)}">${SV.plus || ''}Préparer un voyage à ${esc(c.n)}</button></div>`;
+  return `<div class="sec"><h2>Où aller, quoi faire</h2></div>
+    ${cities.length ? `<div class="cf-wh-chips" role="tablist"><button class="on" data-wi="0" role="tab" aria-selected="true">Tout le pays</button>${cities.map((c, k) => `<button data-wi="${k + 1}" role="tab" aria-selected="false">${esc(c.n)}</button>`).join('')}</div>` : ''}
+    <div class="cf-wh-pane" data-wp="0">${all}</div>${cities.map((c, k) => `<div class="cf-wh-pane" data-wp="${k + 1}" hidden>${one(c)}</div>`).join('')}`;
+}
+function cfWhereBind(p) {
+  const show = i => { p.querySelectorAll('.cf-wh-chips button').forEach(b => { const on = b.dataset.wi === String(i); b.classList.toggle('on', on); b.setAttribute('aria-selected', on); if (on) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); });
+    p.querySelectorAll('.cf-wh-pane').forEach(x => { x.hidden = x.dataset.wp !== String(i); }); };
+  p.querySelectorAll('[data-wi]').forEach(b => b.onclick = () => show(b.dataset.wi));
+}
 
 /* ---------- près de chez moi : des villes de son propre pays ---------- */
 function presHTML() {

@@ -75,17 +75,8 @@ const pct = (a, b) => b ? Math.min(100, a / b * 100) : 0;
 
 /* ---------- photos ---------- */
 let photoTarget = null;
-/* v2.17 : couverture automatique d'un voyage sans photo : vue satellite de la destination (MapTiler), sinon une affiche aux couleurs d'Eskalys */
-function autoCover(id) {
-  const t = typeof trip === 'function' ? trip(id) : null; if (!t) return '';
-  const key = (window.ESCALE_CONFIG || {}).maptilerKey, ll = tripLL(t), z = tripPlaces(t).length ? 11 : 5, hue = [...String(t.pays || 'XX')].reduce((a, c) => a + c.charCodeAt(0), 0) % 4;
-  const img = key && ll && navigator.onLine !== false ? `<img class="autocov" src="https://api.maptiler.com/maps/satellite/static/${ll[0].toFixed(3)},${ll[1].toFixed(3)},${z}/640x420@2x.jpg?key=${encodeURIComponent(key)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '';
-  return `<span class="autocv h${hue}">${img}<span class="ac-t"><b>${esc(short(t))}</b><em>${esc(paysNames(t))}</em></span></span>`;
-}
-document.addEventListener('error', e => { const el = e.target; if (el && el.classList && el.classList.contains('autocov')) el.remove(); }, true);
 function phHTML(src, target, label = 'Ajouter une photo') {
-  const auto = !src && /^[^|]+\|cover$/.test(String(target || '')) ? autoCover(String(target).split('|')[0]) : '';
-  return `<div class="ph ${src ? 'has' : auto ? 'has auto' : ''}">${src ? IMG(src) : auto}<button class="add" data-photo="${esc(target)}" aria-label="${esc(label)}">${SV.cam}<span>${esc(label)}</span></button>${src ? `<button class="rm" data-rmphoto="${esc(target)}" aria-label="Retirer la photo">${SV.x}</button>` : ''}</div>`;
+  return `<div class="ph ${src ? 'has' : ''}">${src ? IMG(src) : ''}<button class="add" data-photo="${esc(target)}" aria-label="${esc(label)}">${SV.cam}<span>${esc(label)}</span></button>${src ? `<button class="rm" data-rmphoto="${esc(target)}" aria-label="Retirer la photo">${SV.x}</button>` : ''}</div>`;
 }
 function getPhoto(target) { const [id, kind, ei, pi] = target.split('|'); const t = trip(id); if (!t) return null; if (kind === 'cover') return t.cover; const e = t.entrees.find(x => x.id === ei); return e ? e.photos[+pi] : null; }
 function setPhoto(target, val) {
@@ -174,7 +165,9 @@ function prepSheet(tid, fresh) {
   openPanel(`<h2>${past ? 'Ce que tu as fait' : fresh ? 'Prépare ton voyage' : 'À préparer'}</h2><p class="small">${past ? `Coche ce que tu as fait et goûté pendant ${esc(place(t))}. Ça complète tes souvenirs, et tes amis pourront s’en inspirer.` : `Coche ce que tu veux suivre pour ${esc(place(t))}. Tu pourras cocher chaque point une fois fait, depuis la page du voyage.`}</p>
    ${!past && fresh && typeof motCard === 'function' ? motCard(t) : ''}
    ${past ? '' : paysOf(t).map(cc => `<div class="ip-slot" data-c="${cc}" data-trip="${t.id}"></div>`).join('')}
-   ${inc.length ? `<div class="sec"><h2>${esc(incTitle)}</h2></div><div class="prps">${inc.map(item).join('')}</div>` : IF.cities.length ? `<p class="small prp-none">Pas encore d’incontournables enregistrés pour ${esc(cityTxt)}. Ajoute tes idées plus bas, ou regarde ailleurs ${esc(allN)}.</p>` : ''}
+   ${IF.cities.length > 1 ? `<div class="sec"><h2>${past ? 'Ville par ville' : 'À faire, ville par ville'}</h2></div>${IF.cities.map(c => { const L = inc.filter(x => x.c === c);
+      return `<h3 class="prp-city">${SV.pin || ''}${esc(c)}<i class="num">${L.length || ''}</i></h3>${L.length ? `<div class="prps">${L.map(item).join('')}</div>` : `<p class="small prp-none">Rien d’enregistré pour ${esc(c)} pour l’instant : ajoute tes idées plus bas.</p>`}`; }).join('')}`
+    : inc.length ? `<div class="sec"><h2>${esc(incTitle)}</h2></div>${IF.cities.length ? '' : `<p class="small prp-none">Ton voyage n’a pas encore de ville : voici l’essentiel ${esc(typeof enPays === 'function' ? enPays(t.pays) : allN)}. Ajoute une ville au voyage pour voir précisément quoi y faire.</p>`}<div class="prps">${inc.map(item).join('')}</div>` : IF.cities.length ? `<p class="small prp-none">Pas encore d’incontournables enregistrés pour ${esc(cityTxt)}. Ajoute tes idées plus bas, ou regarde ailleurs ${esc(allN)}.</p>` : ''}
    ${incRest.length ? `<details class="prp-more"><summary>Ailleurs ${esc(paysOf(t).length > 1 ? 'dans ces pays' : typeof enPays === 'function' ? enPays(t.pays) : allN)} <i class="num">${incRest.length}</i></summary><div class="prps">${incRest.map(item).join('')}</div></details>` : ''}
    ${food.length ? `<div class="sec"><h2>${past ? 'Ce que tu as goûté' : 'À goûter sur place'}</h2></div><div class="prps">${food.map(item).join('')}</div>` : ''}
    ${pra.length ? `<div class="sec"><h2>Checklist pratique</h2></div><div class="prps">${pra.map(item).join('')}</div>` : ''}

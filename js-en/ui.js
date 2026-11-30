@@ -75,17 +75,8 @@ const pct = (a, b) => b ? Math.min(100, a / b * 100) : 0;
 
 /* ---------- photos ---------- */
 let photoTarget = null;
-/* v2.17 : couverture automatique d'un voyage sans photo : vue satellite de la destination (MapTiler), sinon une affiche aux couleurs d'Eskalys */
-function autoCover(id) {
-  const t = typeof trip === 'function' ? trip(id) : null; if (!t) return '';
-  const key = (window.ESCALE_CONFIG || {}).maptilerKey, ll = tripLL(t), z = tripPlaces(t).length ? 11 : 5, hue = [...String(t.pays || 'XX')].reduce((a, c) => a + c.charCodeAt(0), 0) % 4;
-  const img = key && ll && navigator.onLine !== false ? `<img class="autocov" src="https://api.maptiler.com/maps/satellite/static/${ll[0].toFixed(3)},${ll[1].toFixed(3)},${z}/640x420@2x.jpg?key=${encodeURIComponent(key)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : '';
-  return `<span class="autocv h${hue}">${img}<span class="ac-t"><b>${esc(short(t))}</b><em>${esc(paysNames(t))}</em></span></span>`;
-}
-document.addEventListener('error', e => { const el = e.target; if (el && el.classList && el.classList.contains('autocov')) el.remove(); }, true);
 function phHTML(src, target, label = 'Add a photo') {
-  const auto = !src && /^[^|]+\|cover$/.test(String(target || '')) ? autoCover(String(target).split('|')[0]) : '';
-  return `<div class="ph ${src ? 'has' : auto ? 'has auto' : ''}">${src ? IMG(src) : auto}<button class="add" data-photo="${esc(target)}" aria-label="${esc(label)}">${SV.cam}<span>${esc(label)}</span></button>${src ? `<button class="rm" data-rmphoto="${esc(target)}" aria-label="Remove the photo">${SV.x}</button>` : ''}</div>`;
+  return `<div class="ph ${src ? 'has' : ''}">${src ? IMG(src) : ''}<button class="add" data-photo="${esc(target)}" aria-label="${esc(label)}">${SV.cam}<span>${esc(label)}</span></button>${src ? `<button class="rm" data-rmphoto="${esc(target)}" aria-label="Remove the photo">${SV.x}</button>` : ''}</div>`;
 }
 function getPhoto(target) { const [id, kind, ei, pi] = target.split('|'); const t = trip(id); if (!t) return null; if (kind === 'cover') return t.cover; const e = t.entrees.find(x => x.id === ei); return e ? e.photos[+pi] : null; }
 function setPhoto(target, val) {
@@ -174,7 +165,9 @@ function prepSheet(tid, fresh) {
   openPanel(`<h2>${past ? 'What you did' : fresh ? 'Plan your trip' : 'To prepare'}</h2><p class="small">${past ? `Tick what you did and tasted during ${esc(place(t))}. It completes your memories, and your friends can get ideas from it.` : `Tick what you want to keep track of for ${esc(place(t))}. You can tick each item once it’s done, from the trip’s page.`}</p>
    ${!past && fresh && typeof motCard === 'function' ? motCard(t) : ''}
    ${past ? '' : paysOf(t).map(cc => `<div class="ip-slot" data-c="${cc}" data-trip="${t.id}"></div>`).join('')}
-   ${inc.length ? `<div class="sec"><h2>${esc(incTitle)}</h2></div><div class="prps">${inc.map(item).join('')}</div>` : IF.cities.length ? `<p class="small prp-none">No must-sees saved yet for ${esc(cityTxt)}. Add your own ideas below, or look elsewhere ${esc(allN)}.</p>` : ''}
+   ${IF.cities.length > 1 ? `<div class="sec"><h2>${past ? 'City by city' : 'To do, city by city'}</h2></div>${IF.cities.map(c => { const L = inc.filter(x => x.c === c);
+      return `<h3 class="prp-city">${SV.pin || ''}${esc(c)}<i class="num">${L.length || ''}</i></h3>${L.length ? `<div class="prps">${L.map(item).join('')}</div>` : `<p class="small prp-none">Nothing saved for ${esc(c)} yet: add your own ideas below.</p>`}`; }).join('')}`
+    : inc.length ? `<div class="sec"><h2>${esc(incTitle)}</h2></div>${IF.cities.length ? '' : `<p class="small prp-none">Your trip doesn't have a city yet: here are the highlights ${esc(typeof enPays === 'function' ? enPays(t.pays) : allN)}. Add a city to your trip to see exactly what to do there.</p>`}<div class="prps">${inc.map(item).join('')}</div>` : IF.cities.length ? `<p class="small prp-none">No must-sees saved yet for ${esc(cityTxt)}. Add your own ideas below, or look elsewhere ${esc(allN)}.</p>` : ''}
    ${incRest.length ? `<details class="prp-more"><summary>Elsewhere ${esc(paysOf(t).length > 1 ? 'in these countries' : typeof enPays === 'function' ? enPays(t.pays) : allN)} <i class="num">${incRest.length}</i></summary><div class="prps">${incRest.map(item).join('')}</div></details>` : ''}
    ${food.length ? `<div class="sec"><h2>${past ? 'What you tasted' : 'To taste there'}</h2></div><div class="prps">${food.map(item).join('')}</div>` : ''}
    ${pra.length ? `<div class="sec"><h2>Practical checklist</h2></div><div class="prps">${pra.map(item).join('')}</div>` : ''}

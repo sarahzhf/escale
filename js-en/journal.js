@@ -9,15 +9,15 @@
  * stickers découpés dans ses photos). Les albums des amis s'ouvrent dans le même carnet.
  */
 'use strict';
-/* deux modèles : A = pages crème lignées, B = pages blanches et pinces dorées */
+/* un seul modèle pour toutes les couleurs (v2.18) : pages crème lignées, sans pinces dorées. « B » reste compris pour les anciens réglages. */
 const BOOKS = {
   rose: { n: 'Powder pink', c: '#E9BCC3', d: '#D9A3AC', m: 'A', rib: '#F4D9D6', ink: '#7a4a52' },
-  bordeaux: { n: 'Bordeaux', c: '#6E1F2A', d: '#561520', m: 'B', rib: '#C9A15A', ink: '#f6e9e2' },
+  bordeaux: { n: 'Bordeaux', c: '#6E1F2A', d: '#561520', m: 'A', rib: '#C9A15A', ink: '#f6e9e2' },
   sauge: { n: 'Sage', c: '#AFC3AC', d: '#97AD94', m: 'A', rib: '#F3EBDD', ink: '#3f5240' },
   lilas: { n: 'Lilac', c: '#CDBDE3', d: '#B8A6D3', m: 'A', rib: '#F4D9D6', ink: '#4e3f68' },
   bleu: { n: 'Sky blue', c: '#A9C2DA', d: '#91AECB', m: 'A', rib: '#F3EBDD', ink: '#2f4a66' },
   creme: { n: 'Cream', c: '#EFE4D0', d: '#E2D3B8', m: 'A', rib: '#E9BCC3', ink: '#6b5a3e' },
-  noir: { n: 'Black', c: '#2C2B2E', d: '#1E1D20', m: 'B', rib: '#C9A15A', ink: '#efe9df' },
+  noir: { n: 'Black', c: '#2C2B2E', d: '#1E1D20', m: 'A', rib: '#C9A15A', ink: '#efe9df' },
 };
 const BOOK_KEYS = Object.keys(BOOKS);
 const bookColor = (key, seed) => BOOKS[key] ? key : BOOK_KEYS[Math.abs([...String(seed || '')].reduce((a, ch) => a * 31 + ch.charCodeAt(0) | 0, 7)) % BOOK_KEYS.length];
@@ -144,14 +144,19 @@ function bkBar() {
       : `<div class="bk-tools wide"><button data-act="bkText">${SV.edit || ''}<span>Text</span></button><button data-act="bkStyle"><b class="aa">Aa</b><span>Style</span></button><button data-act="bkPhoto">${SV.cam}<span>Photo</span></button><button data-act="bkStickers">${SV.smile || '☺'}<span>Sticker</span></button><button data-act="bkEdit" class="ok"><span>Done</span></button></div><p class="bk-hint">Tap the page to write wherever you like. Drag a photo or a sticker to place it, pinch to resize or rotate it.</p>`)
     : `<div class="bk-nav"><button class="bk-ic" data-act="bkPrev" aria-label="Previous page" ${BK.i || BK.zoom === 'r' ? '' : 'disabled'}>${SV.back}</button><div class="bk-dots">${BK.book.spreads.map((_, k) => `<i class="${k === BK.i ? 'on' : ''}"></i>`).join('')}</div>${zoomBtn}<button class="bk-ic" data-act="bkNext" aria-label="Next page" ${BK.i < n - 1 || BK.zoom === 'l' ? '' : 'disabled'}>${SV.right}</button></div>${BK.zoom || BK.wide ? '' : `<p class="bk-hint">${BK.book.own ? 'Tap a page to see it up close, the pencil to edit it.' : 'Tap a page to read it, outside it to close the journal.'}</p>`}`;
 }
-/* v2.17 : à la fermeture, la couverture se referme et le logo Eskalys doré apparaît sur le cuir */
-const BK_LOGO = '<span class="bk-logo" aria-hidden="true"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="22" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="30" cy="30" r="17" fill="none" stroke="currentColor" stroke-width=".9" stroke-dasharray="2 2.4"/><path d="M19 32l23-9-6 17-4-6-6 3 1-5z" fill="currentColor"/></svg><b>Eskalys</b></span>';
+/* v2.17 : à la fermeture, la couverture se referme et la marque Eskalys dorée apparaît sur le cuir :
+   « Eskalys » en haut à gauche, l'emblème (avion dans un double cercle) dans la partie haute, comme sur le logo. */
+const BK_PLANE = 'M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z';
+const BK_LOGO = `<span class="bk-logo" aria-hidden="true"><b class="bk-wm">Eskalys</b><svg class="bk-em" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="3.2"/><circle cx="50" cy="50" r="38.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="4.2 3.6" stroke-linecap="round"/><g transform="translate(33.5 33.5) scale(1.375)"><path d="${BK_PLANE}" fill="currentColor" transform="translate(-0.5 -0.5)"/></g></svg></span>`;
 function closeBook() { const el = $('book'); if (!el) { BK = null; return; }
-  const bk = $('bkBook'), anim = !reduced() && bk && !el.hidden && !bk.querySelector('.bk-cover');
-  if (anim) { if (BK) { BK.zoom = null; bkApplyZoom(); }
-    bk.insertAdjacentHTML('beforeend', `<div class="bk-cover shut"><div class="front"><span class="hinge"></span>${BK_LOGO}</div><div class="back"></div></div>`);
-    void bk.offsetWidth; requestAnimationFrame(() => { bk.style.transition = 'transform 1s cubic-bezier(.5,.05,.25,1)'; bk.style.setProperty('--zx', '-25%'); bk.classList.add('closing2'); });
-    BK = null; setTimeout(() => { if (BK) return; el.classList.add('closing'); setTimeout(() => { el.classList.remove('closing'); if (BK) return; el.hidden = true; el.innerHTML = ''; }, 280); }, 1750); return; }
+  const bk = $('bkBook'), anim = !reduced() && bk && !el.hidden && !bk.querySelector('.bk-cover') && BK && BK.book;
+  if (anim) { BK.zoom = null; BK.edit = false; bkApplyZoom();
+    // le dos de la couverture porte la page de gauche : au départ rien ne change à l'écran, puis la couverture se rabat
+    const s = BK.book.spreads[BK.i], back = s ? pageHTML(BK.book, s, 'l') : '';
+    bk.insertAdjacentHTML('beforeend', `<div class="bk-cover shut"><div class="front"><span class="hinge"></span>${BK_LOGO}</div><div class="back"><div class="bk-pg l bp">${back}</div></div></div>`);
+    el.classList.add('closing-book'); void bk.offsetWidth;
+    requestAnimationFrame(() => requestAnimationFrame(() => { bk.style.transition = 'transform 1s cubic-bezier(.5,.05,.25,1)'; bk.style.setProperty('--zx', '-25%'); bk.classList.add('closing2'); }));
+    BK = null; setTimeout(() => { if (BK) return; el.classList.add('closing'); setTimeout(() => { el.classList.remove('closing', 'closing-book'); if (BK) return; el.hidden = true; el.innerHTML = ''; }, 280); }, 1900); return; }
   el.classList.add('closing'); setTimeout(() => { el.classList.remove('closing'); if (BK) return; /* un autre carnet a été ouvert entre-temps */ el.hidden = true; el.innerHTML = ''; }, reduced() ? 0 : 280); BK = null; }
 
 /* ---------- tourner les pages ----------

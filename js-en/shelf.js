@@ -3,7 +3,7 @@
    Dessins originaux. Les choix sont enregistrés dans les réglages du compte (colonne shelf). */
 'use strict';
 const OBJ_COL = { creme: ['#FBF7F0', '#D9CEBC'], sauge: ['#A9C2A3', '#6F8F69'], terracotta: ['#E3A585', '#B8653F'], bleu: ['#A9BFD6', '#5E7FA3'], rose: ['#F1C6CF', '#C98494'], noir: ['#4A4A4A', '#1F1F1F'] };
-const OBJ_COL_N = { creme: 'Cream', sauge: 'Sage', terracotta: 'Terracotta', bleu: 'Blue', rose: 'Pink', noir: 'Black' };
+const OBJ_COL_N = { creme: 'Cream', sauge: 'Sage', terracotta: 'Terracotta', bleu: 'Blue', rose: 'Rose', noir: 'Black' };
 const col = c => OBJ_COL[c] || OBJ_COL.creme;
 Object.assign(DECOR, {
   vase: (u, c) => { const [a, b] = col(c || 'bleu'); return `<svg viewBox="0 0 90 160" aria-hidden="true"><defs><linearGradient id="va${u}" x1="0" x2="1"><stop offset="0" stop-color="${b}"/><stop offset=".45" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>

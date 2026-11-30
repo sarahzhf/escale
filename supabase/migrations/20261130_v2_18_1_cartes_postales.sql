@@ -98,3 +98,7 @@ create or replace function private.valid_media_path(p text, owner uuid)
   )
 $function$;
 update storage.buckets set allowed_mime_types = array['image/jpeg', 'image/webp', 'application/pdf'], file_size_limit = 10485760 where id = 'media';
+
+-- v2.18.3 : droits manquants (les voyages ne s'enregistraient plus depuis la v2.17, et les avis ne partaient pas)
+grant execute on function private.valid_cc_array(text[]) to authenticated, service_role;
+grant select, insert on public.feedback to authenticated;

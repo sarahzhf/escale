@@ -87,3 +87,14 @@ create policy media_postcards on storage.objects for select to authenticated
 
 notify pgrst, 'reload schema';
 select exists (select 1 from pg_proc where proname = 'send_postcard') as ok;
+
+-- v2.18.2 : dossiers de photos acceptés (cartes postales, documents, photos de l'itinéraire) et PDF pour les documents
+create or replace function private.valid_media_path(p text, owner uuid)
+ returns boolean language sql immutable set search_path to '' as $function$
+  select p is null or (
+    (p ~ '^[0-9a-f-]{36}/(avatar|cover|trip|journal|post|entries|cartes|docs)/[0-9a-zA-Z_-]{8,64}\.(jpg|jpeg|webp)$'
+      or p ~ '^[0-9a-f-]{36}/docs/[0-9a-zA-Z_-]{8,64}\.pdf$')
+    and split_part(p, '/', 1) = owner::text
+  )
+$function$;
+update storage.buckets set allowed_mime_types = array['image/jpeg', 'image/webp', 'application/pdf'], file_size_limit = 10485760 where id = 'media';

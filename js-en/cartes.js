@@ -83,7 +83,12 @@
           let path;
           if (c.file) path = await uploadPhoto(c.file, 'cartes', { max: 1800 });
           else { path = `${ME.id}/cartes/${uid().replace(/-/g, '')}.jpg`; const { error } = await sb.storage.from('media').copy(c.photo, path);
-            if (error) throw new Error(isNetwork(error) ? 'No connection, try again later' : 'The photo couldn\'t be prepared, pick another one'); }
+            if (error) { if (isNetwork(error)) throw new Error('No connection, try again later');
+              // plan B : on recharge la photo du voyage et on l'envoie à nouveau, comme une nouvelle photo
+              console.warn('copie de la photo', error);
+              try { const { data: d1 } = await sb.storage.from('media').createSignedUrl(c.photo, 300); const r = d1 && await fetch(d1.signedUrl); if (!r || !r.ok) throw 0;
+                path = await uploadPhoto(new File([await r.blob()], 'carte.jpg', { type: 'image/jpeg' }), 'cartes', { max: 1800 });
+              } catch (_) { throw new Error('The photo couldn\'t be prepared, pick another one'); } } }
           const n = await rpc('send_postcard', { p_to: [...pick], p_photo: path, p_message: c.message.trim().slice(0, 300), p_place: c.place || null, p_country: c.cc || null, p_style: c.style });
           closePanel(); toast(n > 1 ? `Postcard sent to ${n} friends` : 'Postcard sent ✉️');
         } catch (e) { b.disabled = false; goBtn(); toast(errMsg(e)); } };

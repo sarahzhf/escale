@@ -106,7 +106,7 @@ function openBook(book, start = 0) {
       <div class="bk-spread"><div class="bk-pg l" id="bkL"></div><div class="bk-pg r" id="bkR"></div><div class="bk-gutter"></div>
         <div class="bk-shade" id="bkShade"></div><div class="bk-stk" id="bkStk"></div><div class="bk-leaf" id="bkLeaf"></div></div>
       ${col.m === 'B' ? `<span class="bk-clip cl">${clipSVG}</span><span class="bk-clip cr">${clipSVG}</span>` : ''}
-      <div class="bk-cover" id="bkCover"><div class="front"><span class="hinge"></span><span class="emboss">${esc(book.title)}</span>${BK_LOGO.replace('bk-logo', 'bk-logo on')}</div><div class="back"><div class="bk-pg l bp">${pageHTML(book, book.spreads[BK.i], 'l')}</div></div></div>
+      <div class="bk-cover" id="bkCover"><div class="front"><span class="hinge"></span><span class="emboss">${esc(book.title)}</span>${bkLogo()}</div><div class="back"><div class="bk-pg l bp">${pageHTML(book, book.spreads[BK.i], 'l')}</div></div></div>
     </div></div>
     <div class="bk-bot" id="bkBot"></div>`;
   bkSize(); bkRender();
@@ -147,13 +147,20 @@ function bkBar() {
 /* v2.17 : à la fermeture, la couverture se referme et la marque Eskalys dorée apparaît sur le cuir :
    « Eskalys » en haut à gauche, l'emblème (avion dans un double cercle) dans la partie haute, comme sur le logo. */
 const BK_PLANE = 'M21 16v-2l-8-5V3.5c0-.83-.67-1.5-1.5-1.5S10 2.67 10 3.5V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z';
-const BK_LOGO = `<span class="bk-logo" aria-hidden="true"><b class="bk-wm">Eskalys</b><svg class="bk-em" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="3.2"/><circle cx="50" cy="50" r="38.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="4.2 3.6" stroke-linecap="round"/><g transform="translate(33.5 33.5) scale(1.375)"><path d="${BK_PLANE}" fill="currentColor" transform="translate(-0.5 -0.5)"/></g></svg></span>`;
+/* la marque dorée : un seul dessin SVG à la taille exacte de la couverture (312 x 445, à l'échelle du carnet),
+   posé à plat sur le cuir : pas d'animation ni de filtre, il tourne avec la couverture et ne bouge pas dessus */
+let bkLogoN = 0;
+const bkLogo = () => { const g = 'bkg' + (++bkLogoN);
+  const em = sw => `<circle cx="50" cy="50" r="46" fill="none" stroke-width="${sw * 3.2}"/><circle cx="50" cy="50" r="38.5" fill="none" stroke-width="${sw * 1.6}" stroke-dasharray="4.2 3.6" stroke-linecap="round"/><path d="${BK_PLANE}" transform="translate(33.5 33.5) scale(1.375) translate(-.5 -.5)" stroke="none"/>`;
+  return `<svg class="bk-logo" viewBox="0 0 312 445" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9C886"/><stop offset=".55" stop-color="#C9A05C"/><stop offset="1" stop-color="#A47A38"/></linearGradient></defs>
+    <g opacity=".35" fill="#000" stroke="#000" transform="translate(0 .7)"><text x="33" y="51" font-family="'Playfair Display', Georgia, serif" font-weight="700" font-size="17" stroke="none">Eskalys</text><g transform="translate(143.5 65.8)">${em(1)}</g></g>
+    <g fill="url(#${g})" stroke="url(#${g})"><text x="33" y="51" font-family="'Playfair Display', Georgia, serif" font-weight="700" font-size="17" stroke="none">Eskalys</text><g transform="translate(143.5 65.8)">${em(1)}</g></g></svg>`; };
 function closeBook() { const el = $('book'); if (!el) { BK = null; return; }
   const bk = $('bkBook'), anim = !reduced() && bk && !el.hidden && !bk.querySelector('.bk-cover') && BK && BK.book;
   if (anim) { BK.zoom = null; BK.edit = false; bkApplyZoom();
     // le dos de la couverture porte la page de gauche : au départ rien ne change à l'écran, puis la couverture se rabat
     const s = BK.book.spreads[BK.i], back = s ? pageHTML(BK.book, s, 'l') : '';
-    bk.insertAdjacentHTML('beforeend', `<div class="bk-cover shut"><div class="front"><span class="hinge"></span>${BK_LOGO}</div><div class="back"><div class="bk-pg l bp">${back}</div></div></div>`);
+    bk.insertAdjacentHTML('beforeend', `<div class="bk-cover shut"><div class="front"><span class="hinge"></span>${bkLogo()}</div><div class="back"><div class="bk-pg l bp">${back}</div></div></div>`);
     el.classList.add('closing-book'); void bk.offsetWidth;
     requestAnimationFrame(() => requestAnimationFrame(() => { bk.style.transition = 'transform 1s cubic-bezier(.5,.05,.25,1)'; bk.style.setProperty('--zx', '-25%'); bk.classList.add('closing2'); }));
     BK = null; setTimeout(() => { if (BK) return; el.classList.add('closing'); setTimeout(() => { el.classList.remove('closing', 'closing-book'); if (BK) return; el.hidden = true; el.innerHTML = ''; }, 280); }, 1900); return; }

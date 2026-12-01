@@ -5,7 +5,7 @@ window.ESCALE_CONFIG = Object.freeze({
   "supabaseUrl": "https://api.eskalys.com",
   "supabaseAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiYW5vbiIsImlzcyI6InN1cGFiYXNlIiwiaWF0IjoxNzk1NTM2NjAyLCJleHAiOjE5NTMyMTY2MDJ9.vuGgNrN_-PlWjPwhyS59xiNB7mk4mRgUeXPYJMjerLo",
   "siteUrl": "",
-  "contactEmail": "eskalys.app@gmail.com",
+  "contactEmail": "contact@eskalys.com",
   "termsVersion": "2026-11",
   "googleEnabled": false,
   "appleEnabled": false,

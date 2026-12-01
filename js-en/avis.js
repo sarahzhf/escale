@@ -11,7 +11,7 @@
   const key = k => `escale:avis:${k}:${(typeof ME !== 'undefined' && ME && ME.id) || 'x'}`;
   const get = k => { try { return JSON.parse(localStorage.getItem(key(k)) || 'null'); } catch (_) { return null; } };
   const put = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v)); } catch (_) { } };
-  const MAIL = 'eskalys.app@gmail.com';
+  const MAIL = 'contact@eskalys.com';
 
   async function send(row) {
     try { const { error } = await sb.from('feedback').insert({ user_id: ME.id, app_version: 'v2.9', ...row }); if (error) throw error; return true; }

@@ -333,7 +333,7 @@ function pageSheet(tid, eid) {
   const t = trip(tid), e = eid ? t.entrees.find(x => x.id === eid) : null, n = info(t).jours;
   let k = e ? e.photos.length : 2;
   openPanel(`<h2>${e ? 'Modifier la page' : 'Nouvelle page'}</h2><p class="small">${esc(place(t))}</p>
-   <label class="fld"><span>Titre</span><input id="p-t" maxlength="80" value="${e ? esc(e.t) : ''}" placeholder="Ex. Balade à Trastevere"></label>
+   <label class="fld"><span>Titre <i class="opt">facultatif</i></span><input id="p-t" maxlength="80" value="${e ? esc(e.t) : ''}" placeholder="Ex. Balade à Trastevere"></label>
    <label class="fld"><span>Description <i class="opt">facultatif</i></span><input id="p-d" maxlength="200" value="${e ? esc(e.d || '') : ''}" placeholder="Ex. Pique-nique au bord du Tibre"></label>
    <label class="fld"><span>Ton texte, tes notes</span><textarea id="p-n" maxlength="2000" placeholder="Ce que tu veux retenir de cette journée">${e ? esc(e.n) : ''}</textarea></label>
    <div class="two"><label class="fld"><span>Jour</span><select id="p-j">${Array.from({ length: n }, (_, i) => `<option value="${i + 1}" ${(e ? e.j : Math.min(n, (info(t).jour || 1))) === i + 1 ? 'selected' : ''}>Jour ${i + 1}, ${fd(addDays(t.du, i))}</option>`).join('')}</select></label>
@@ -341,7 +341,7 @@ function pageSheet(tid, eid) {
    <button class="btn full" id="p-ok">${e ? 'Enregistrer' : 'Ajouter la page'}<i>${SV.arrow}</i></button>
    ${e ? `<button class="danger" id="p-del">Supprimer cette page</button>` : ''}${CLOSE()}`, p => {
     p.querySelectorAll('#p-k button').forEach(b => b.onclick = () => { k = +b.dataset.k; p.querySelectorAll('#p-k button').forEach(x => x.classList.toggle('on', x === b)); });
-    p.querySelector('#p-ok').onclick = () => { const ti = p.querySelector('#p-t').value.trim(); if (!ti) { toast('Donne un titre à la page'); return; }
+    p.querySelector('#p-ok').onclick = () => { const ti = p.querySelector('#p-t').value.trim(); // le titre est facultatif (v2.18.3)
       const rec = { t: ti.slice(0, 80), d: p.querySelector('#p-d').value.trim().slice(0, 200), n: p.querySelector('#p-n').value.trim().slice(0, 2000), j: +p.querySelector('#p-j').value };
       if (e) { Object.assign(e, rec); if (k > e.photos.length) e.photos = e.photos.concat(Array(k - e.photos.length).fill(null)); else if (k < e.photos.length) { const kept = e.photos.filter(Boolean); e.photos = kept.slice(0, Math.max(k, kept.length)).concat(Array(Math.max(0, k - kept.length)).fill(null)); } }
       else t.entrees.push({ id: uid(), ...rec, st: [], photos: Array(k).fill(null) });
@@ -676,14 +676,14 @@ function journalTabHTML(t) {
         ${ph.length ? ph.slice(0, 3).reverse().map(p => `<span>${IMG(p)}</span>`).join('') : `<span class="none">${SV.img}<em>Ajouter des photos</em></span>`}
         ${ph.length > 3 ? `<i class="dp-more num">+${ph.length - 3}</i>` : ''}
         <button class="fold-add" data-act="foldAdd" data-trip="${t.id}" data-entry="${e.id}" aria-label="Ajouter une photo au jour ${e.j}">${SV.plus}</button></div>
-      <div class="fold-meta"><div><b>Jour ${e.j} · ${esc(e.t)}</b><span>${ph.length} photo${ph.length > 1 ? 's' : ''}${txt ? `, ${txt} texte${txt > 1 ? 's' : ''}` : ''}</span></div><button class="menu" data-act="pageMenu" data-trip="${t.id}" data-entry="${e.id}" aria-label="Options de la page">${SV.dots}</button></div></div>`; }).join('')}
+      <div class="fold-meta"><div><b>Jour ${e.j}${e.t ? ' · ' + esc(e.t) : ''}</b><span>${ph.length} photo${ph.length > 1 ? 's' : ''}${txt ? `, ${txt} texte${txt > 1 ? 's' : ''}` : ''}</span></div><button class="menu" data-act="pageMenu" data-trip="${t.id}" data-entry="${e.id}" aria-label="Options de la page">${SV.dots}</button></div></div>`; }).join('')}
     <div class="dpile"><button class="dp-stack new" data-act="addPage" data-trip="${t.id}" aria-label="Nouvelle page">${SV.plus}<b>Nouvelle page</b></button></div></div>`;
 }
 /** Toucher une pile : ses photos s'ouvrent en grand, à faire défiler du doigt. */
 ACT.dayPile = d => { const t = trip(d.trip), e = t && t.entrees.find(x => x.id === d.entry); if (!e) return;
   if (!e.photos.some(Boolean)) { ACT.openBook({ trip: t.id, entry: e.id }); return; }
   pileTrip = t.id; pileDay = e.id; pileIdx = 0;
-  openPanel(`<div class="pile-head"><b>Jour ${e.j} · ${esc(e.t)}</b><button class="more" data-act="pileOpenPage" data-trip="${t.id}" data-entry="${e.id}">Ouvrir la page</button></div>${pileCards(t, pileList(t))}${CLOSE('Fermer')}`, () => pileLayout(), { nofocus: true }); };
+  openPanel(`<div class="pile-head"><b>Jour ${e.j}${e.t ? ' · ' + esc(e.t) : ''}</b><button class="more" data-act="pileOpenPage" data-trip="${t.id}" data-entry="${e.id}">Ouvrir la page</button></div>${pileCards(t, pileList(t))}${CLOSE('Fermer')}`, () => pileLayout(), { nofocus: true }); };
 ACT.pileOpenPage = d => { closePanel(); setTimeout(() => ACT.openBook({ trip: d.trip, entry: d.entry }), 250); };
 const pileList = t => t.entrees.filter(e => !pileDay || e.id === pileDay).flatMap(e => e.photos.filter(Boolean).map(p => ({ p, e })));
 function pileCards(t, L) {
@@ -748,7 +748,7 @@ function renderJournal() {
    <h1 class="bigtitle sans" style="margin-top:8px">Journal</h1>
    <div class="filters"><button class="${jView === 'pages' ? 'on' : ''}" data-act="jview" data-v="pages">Moments</button><button class="${jView === 'photos' ? 'on' : ''}" data-act="jview" data-v="photos">Photos</button><button class="${jView === 'lieux' ? 'on' : ''}" data-act="jview" data-v="lieux">Lieux</button></div>
    ${jView === 'pages' ? (t.entrees.length ? `<div class="tl">${t.entrees.map(e => `<div class="jentry">
-       <div class="h"><span class="d">${caps(fd(addDays(t.du, e.j - 1)))}</span><div><h3>${esc(e.t)}</h3>${e.n ? `<p class="n">${esc(e.n)}</p>` : ''}</div><button class="menu" data-act="pageMenu" data-trip="${t.id}" data-entry="${e.id}" aria-label="Options">${SV.dots}</button></div>
+       <div class="h"><span class="d">${caps(fd(addDays(t.du, e.j - 1)))}</span><div><h3>${esc(e.t || 'Jour ' + e.j)}</h3>${e.n ? `<p class="n">${esc(e.n)}</p>` : ''}</div><button class="menu" data-act="pageMenu" data-trip="${t.id}" data-entry="${e.id}" aria-label="Options">${SV.dots}</button></div>
        <div class="gal">${e.photos.map((p, i) => phHTML(p, `${t.id}|e|${e.id}|${i}`)).join('')}${e.photos.length < 6 ? `<button class="slot" data-act="addSlot" data-trip="${t.id}" data-entry="${e.id}" aria-label="Ajouter un cadre">${SV.plus}</button>` : ''}</div>
        <p class="sp num">Jour ${e.j}, ${fmt(daysOf(t)[e.j - 1] || 0)} dépensés hors logement</p></div>`).join('')}</div>`
        : `<div class="emptyj">Pas encore de page. Ajoute ton premier moment.<br><button class="pill dark" style="margin-top:12px" data-act="addPage" data-trip="${t.id}">${SV.plus}Ajouter une page</button></div>`)

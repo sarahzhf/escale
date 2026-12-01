@@ -11,10 +11,18 @@
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') { toast(perm === 'denied' ? 'Notifications bloquées : autorise-les pour Eskalys dans les réglages du téléphone' : 'Notifications non activées'); return false; }
     const r = await swReady(); let s = await r.pushManager.getSubscription();
+    if (s && !sameKey(s)) { try { await s.unsubscribe(); } catch (_) { } s = null; }
     if (!s) s = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(KEY) });
     const j = s.toJSON(); await rpc('push_subscribe', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth });
     return true;
   }
+  // v2.18.2 : depuis le passage sur le serveur Eskalys, la clé des notifications a changé. Un téléphone abonné avec
+  // l'ancienne clé ne reçoit plus rien : on le réabonne tout seul avec la nouvelle, sans rien demander.
+  function sameKey(s) { try { const k = s.options && s.options.applicationServerKey; if (!k) return true; const a = new Uint8Array(k), b = b64(KEY);
+    return a.length === b.length && a.every((x, i) => x === b[i]); } catch (_) { return true; } }
+  async function refreshSub() { try { if (!supported() || Notification.permission !== 'granted' || typeof ME === 'undefined' || !ME) return;
+    const s = await subscription(); if (s && !sameKey(s)) await enable(); } catch (_) { } }
+  { let n = 0; const tick = setInterval(() => { n++; if ((typeof ME !== 'undefined' && ME) || n > 20) { clearInterval(tick); refreshSub(); } }, 3000); }
   async function disable() { const s = await subscription(); if (!s) return; try { await rpc('push_unsubscribe', { p_endpoint: s.endpoint }); } catch (_) { } try { await s.unsubscribe(); } catch (_) { } }
   window.pushReady = async () => supported() && Notification.permission === 'granted' && !!(await subscription());
   window.pushCanAsk = () => supported() && Notification.permission === 'default';

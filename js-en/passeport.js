@@ -47,7 +47,7 @@ const PP_S = {
 const PP_SHAPES = Object.keys(PP_S);
 function ppStamp(v, n, isNew) {
   const h = ppHash(v.cc), ink = PP_INK[h % PP_INK.length], shape = PP_SHAPES[(h >> 3) % PP_SHAPES.length];
-  const name = ppNorm((COUNTRIES[v.cc] || {}).n || v.cc), city = ppNorm(((v.city || '').split(',')[0] || '').trim()).slice(0, 18);
+  const name = ppNorm((COUNTRIES[v.cc] || {}).n || v.cc), city = esc(ppNorm(((v.city || '').split(',')[0] || '').trim()).slice(0, 18)); // la ville vient de l'utilisateur : échappée avant d'aller dans le tampon
   const p = { c: name, fs: name.length > 12 ? 6 : name.length > 9 ? 7.2 : 8.5, k: city ? `${city} · ARRIVAL` : 'ARRIVAL', d: ppDate(v.du), m: PP_M[PP_SPECIAL[v.cc] || PP_GENERIC[h % PP_GENERIC.length]] };
   const rot = [-7, 5, 4, -6, 8, -3, -4, 6][(n * 3 + h) % 8];
   return `<svg class="pp-stamp${isNew ? ' new' : ''}" viewBox="-2 -2 104 104" style="transform:rotate(${rot}deg)" role="img" aria-label="Stamp ${esc((COUNTRIES[v.cc] || {}).n || v.cc)}, ${ppDate(v.du)}"><g filter="url(#ppink)" fill="none" stroke="${ink}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity=".93">${PP_S[shape](p)

@@ -1,0 +1,4 @@
+# Fichiers de travail du dépôt : jamais servis par le site (sauf les modèles d'e-mails, lus par le serveur).
+/supabase/emails/*   /supabase/emails/:splat   200
+/supabase/*          /index.html               404!
+/tools/*             /index.html               404!

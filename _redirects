@@ -2,3 +2,4 @@
 /supabase/emails/*   /supabase/emails/:splat   200
 /supabase/*          /index.html               404!
 /tools/*             /index.html               404!
+/app-native/*        /index.html               404!

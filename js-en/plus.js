@@ -201,10 +201,10 @@
       <button class="btn full" id="dc-o">${isImg ? 'Open full screen' : 'Open the PDF'}<i>${SV.arrow}</i></button>
       <button class="danger" id="dc-del">Delete this document</button>${CLOSE('Close')}`, p => {
       if (x.bc && typeof bcHydrate === 'function') bcHydrate(p);
-      p.querySelector('#dc-o').onclick = async () => { const w = window.open('', '_blank');
+      p.querySelector('#dc-o').onclick = async () => { const w = window.ESK_NATIVE ? null : window.open('', '_blank');
         const { data, error } = await sb.storage.from('media').createSignedUrl(x.p, 600);
         if (error || !data) { if (w) w.close(); toast(navigator.onLine ? 'Can’t open it' : 'No connection: the document will open when you’re back online'); return; }
-        if (w) w.location = data.signedUrl; else location.assign(data.signedUrl); };
+        if (w) w.location = data.signedUrl; else if (window.eskOpen) window.eskOpen(data.signedUrl); else location.assign(data.signedUrl); };
       p.querySelector('#dc-del').onclick = () => { if (!confirmTwice(p.querySelector('#dc-del'))) return;
         t.tickets = ticketsOf(t).filter(k => k.id !== x.id); releaseMedia(x.p); save(); closePanel(); toast('Document deleted'); setTimeout(() => { refresh(); ACT.coffre({ trip: t.id }); }, 360); };
     }, { nofocus: true });

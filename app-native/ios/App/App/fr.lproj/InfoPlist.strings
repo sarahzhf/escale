@@ -1,0 +1,3 @@
+"NSPhotoLibraryUsageDescription" = "Eskalys a besoin de tes photos pour les ajouter à tes carnets de voyage, ton profil et tes défis photo.";
+"NSPhotoLibraryAddUsageDescription" = "Eskalys enregistre dans tes photos les images et cartes postales que tu choisis d'exporter.";
+"NSCameraUsageDescription" = "Eskalys utilise l'appareil photo quand tu prends une photo pour un carnet ou pour relever un défi.";

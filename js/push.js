@@ -3,11 +3,40 @@
   const KEY = (window.ESCALE_CONFIG || {}).vapidPublicKey || '';
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  const supported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!KEY;
+  /* appli des stores (v2.19) : notifications natives par Firebase, à la place du Web Push */
+  const FM = window.ESK_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseMessaging;
+  const TOKK = 'eskalys:fcm';
+  let natPerm = 'default';
+  const mapPerm = r => (r && r.receive === 'granted' ? 'granted' : r && r.receive === 'denied' ? 'denied' : 'default');
+  const perm = () => (FM ? natPerm : (typeof Notification !== 'undefined' ? Notification.permission : 'denied'));
+  const supported = () => (FM ? true : 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!KEY);
+  const lsTok = v => { try { if (v === undefined) return localStorage.getItem(TOKK) || ''; if (v) localStorage.setItem(TOKK, v); else localStorage.removeItem(TOKK); } catch (_) { return ''; } };
+  async function natRegister() {
+    const { token } = await FM.getToken(); if (!token) return false;
+    await rpc('native_push_register', { p_token: token, p_platform: window.ESK_PLATFORM === 'ios' ? 'ios' : 'android' });
+    lsTok(token); return true;
+  }
+  async function natEnable() {
+    natPerm = mapPerm(await FM.requestPermissions());
+    if (natPerm !== 'granted') { toast(natPerm === 'denied' ? 'Notifications bloquées : autorise-les pour Eskalys dans les réglages du téléphone' : 'Notifications non activées'); return false; }
+    return natRegister();
+  }
+  async function natDisable() { const t = lsTok(); lsTok(''); try { if (t) await rpc('native_push_unregister', { p_token: t }); } catch (_) { } try { await FM.deleteToken(); } catch (_) { } }
+  if (FM) {
+    FM.checkPermissions().then(r => { natPerm = mapPerm(r); }).catch(() => { });
+    if (window.ESK_PLATFORM === 'android') FM.createChannel({ id: 'eskalys', name: 'Eskalys', description: 'Défis, amis, cartes postales et rappels', importance: 4, visibility: 1 }).catch(() => { });
+    FM.addListener('tokenReceived', e => { if (e && e.token && perm() === 'granted' && typeof ME !== 'undefined' && ME && e.token !== lsTok()) natRegister().catch(() => { }); });
+    // toucher une notification ouvre le bon écran, même si l'appli était fermée
+    FM.addListener('notificationActionPerformed', e => { const u = e && e.notification && e.notification.data && e.notification.data.url; if (!u) return;
+      let n = 0; const t = setInterval(() => { n++; const ok = typeof ME !== 'undefined' && ME && typeof current !== 'undefined' && current; if (ok || n > 100) { clearInterval(t); if (ok) openTarget(u); } }, 150); });
+    // à la déconnexion, ce téléphone ne reçoit plus les notifications du compte
+    window.addEventListener('load', () => { if (typeof logout === 'function') { const l0 = logout; logout = async scope => { await natDisable(); return l0(scope); }; } });
+  }
   const b64 = s => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
   const swReady = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('service hors ligne')), 6000))]);
   const subscription = async () => { if (!supported()) return null; try { const r = await swReady(); return await r.pushManager.getSubscription(); } catch (_) { return null; } };
   async function enable() {
+    if (FM) return natEnable();
     const perm = await Notification.requestPermission();
     if (perm !== 'granted') { toast(perm === 'denied' ? 'Notifications bloquées : autorise-les pour Eskalys dans les réglages du téléphone' : 'Notifications non activées'); return false; }
     const r = await swReady(); let s = await r.pushManager.getSubscription();
@@ -20,12 +49,13 @@
   // l'ancienne clé ne reçoit plus rien : on le réabonne tout seul avec la nouvelle, sans rien demander.
   function sameKey(s) { try { const k = s.options && s.options.applicationServerKey; if (!k) return true; const a = new Uint8Array(k), b = b64(KEY);
     return a.length === b.length && a.every((x, i) => x === b[i]); } catch (_) { return true; } }
-  async function refreshSub() { try { if (!supported() || Notification.permission !== 'granted' || typeof ME === 'undefined' || !ME) return;
+  async function refreshSub() { try { if (!supported() || perm() !== 'granted' || typeof ME === 'undefined' || !ME) return;
+    if (FM) { await natRegister(); return; } // le jeton du téléphone est remis à jour à chaque lancement
     const s = await subscription(); if (s && !sameKey(s)) await enable(); } catch (_) { } }
   { let n = 0; const tick = setInterval(() => { n++; if ((typeof ME !== 'undefined' && ME) || n > 20) { clearInterval(tick); refreshSub(); } }, 3000); }
-  async function disable() { const s = await subscription(); if (!s) return; try { await rpc('push_unsubscribe', { p_endpoint: s.endpoint }); } catch (_) { } try { await s.unsubscribe(); } catch (_) { } }
-  window.pushReady = async () => supported() && Notification.permission === 'granted' && !!(await subscription());
-  window.pushCanAsk = () => supported() && Notification.permission === 'default';
+  async function disable() { if (FM) return natDisable(); const s = await subscription(); if (!s) return; try { await rpc('push_unsubscribe', { p_endpoint: s.endpoint }); } catch (_) { } try { await s.unsubscribe(); } catch (_) { } }
+  window.pushReady = async () => supported() && perm() === 'granted' && (FM ? !!lsTok() : !!(await subscription()));
+  window.pushCanAsk = () => supported() && perm() === 'default';
 
   const CATS = [['defis', 'Défis', 'Un ami te lance un défi ou relève le tien'], ['social', 'Réactions et commentaires', 'Sur tes publications'], ['amis', 'Amis', 'Demandes d’ami et acceptations'], ['budget', 'Alerte budget', 'À 80 % du budget d’un voyage, puis s’il est dépassé'], ['voyage', 'Avant le départ', 'La veille, un petit mot « bon voyage » avec un rappel']];
   const prefs = () => Object.assign({ defis: true, social: true, amis: true, budget: true, voyage: true }, (typeof SETTINGS !== 'undefined' && SETTINGS && SETTINGS.push_prefs) || {});
@@ -35,9 +65,9 @@
     if (!supported()) head = isIOS && !standalone()
       ? `<div class="ntip">${SV.bell}<p>Sur iPhone, les notifications marchent quand Eskalys est sur ton écran d'accueil : dans Safari, touche <b>Partager</b> puis <b>« Sur l'écran d'accueil »</b>, ouvre Eskalys depuis la nouvelle icône et reviens ici.</p></div>`
       : `<div class="ntip">${SV.bell}<p>Ce navigateur ne permet pas les notifications. Essaie avec Safari sur iPhone (appli ajoutée à l'écran d'accueil) ou Chrome.</p></div>`;
-    else if (Notification.permission === 'denied') head = `<div class="ntip">${SV.bell}<p>Les notifications sont bloquées pour Eskalys. Autorise-les dans les réglages du téléphone (Réglages, Notifications, Eskalys), puis reviens ici.</p></div>`;
+    else if (perm() === 'denied') head = `<div class="ntip">${SV.bell}<p>Les notifications sont bloquées pour Eskalys. Autorise-les dans les réglages du téléphone (Réglages, Notifications, Eskalys), puis reviens ici.</p></div>`;
     else head = `<button type="button" class="togrow ${on ? 'on' : ''}" id="nt-dev" aria-pressed="${on}"><div><b>Notifications sur ce téléphone</b><span>${on ? 'Activées' : 'Touche pour les activer'}</span></div><i class="sw"></i></button>`;
-    openPanel(`<h2>Notifications</h2><p class="small">Choisis ce qui te prévient. Les messages sont chiffrés : seul ton téléphone peut les lire.</p>${head}
+    openPanel(`<h2>Notifications</h2><p class="small">Choisis ce qui te prévient.${FM ? '' : ' Les messages sont chiffrés : seul ton téléphone peut les lire.'}</p>${head}
       <p class="setsec" style="margin-top:18px">Me prévenir pour</p>${CATS.map(([k, n, d]) => `<button type="button" class="togrow ${p[k] ? 'on' : ''}" data-cat="${k}" aria-pressed="${!!p[k]}"><div><b>${n}</b><span>${d}</span></div><i class="sw"></i></button>`).join('')}${CLOSE('Fermer')}`, el => {
       const dev = el.querySelector('#nt-dev');
       if (dev) dev.onclick = async () => { dev.disabled = true; try { if (dev.classList.contains('on')) { await disable(); dev.classList.remove('on'); toast('Notifications désactivées sur ce téléphone'); } else if (await enable()) { dev.classList.add('on'); toast('Notifications activées'); } } catch (e) { toast('Activation impossible : ' + errMsg(e)); }

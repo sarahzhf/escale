@@ -1,0 +1,73 @@
+/* Eskalys : ce qui change quand l'appli tourne dans sa version App Store / Google Play (Capacitor).
+ * Sur le site (navigateur), ce fichier ne fait rien. Dans l'appli des stores :
+ *  - les fichiers (export PDF, Excel, mes données) passent par la feuille de partage du téléphone ;
+ *  - les partages de texte et de liens aussi (Android n'a pas de partage dans ses pages web) ;
+ *  - les liens vers d'autres sites s'ouvrent dans un navigateur par-dessus l'appli, pas à la place. */
+'use strict';
+(() => {
+  const C = window.Capacitor;
+  const NATIVE = !!(C && typeof C.isNativePlatform === 'function' && C.isNativePlatform());
+  window.ESK_NATIVE = NATIVE;
+  window.ESK_PLATFORM = NATIVE ? C.getPlatform() : 'web';
+  if (!NATIVE) return;
+  document.documentElement.classList.add('native', 'native-' + window.ESK_PLATFORM);
+  // les liens envoyés par mail ou partagés pointent vers le site, pas vers l'intérieur de l'appli
+  const SITE = 'https://eskalys.netlify.app';
+  if (window.ESCALE_CONFIG && !window.ESCALE_CONFIG.siteUrl) window.ESCALE_CONFIG = Object.freeze(Object.assign({}, window.ESCALE_CONFIG, { siteUrl: SITE }));
+  window.ESK_SITE = (window.ESCALE_CONFIG && window.ESCALE_CONFIG.siteUrl) || SITE;
+  const P = n => (C.Plugins && C.Plugins[n]) || null;
+
+  const toB64 = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = ko; r.readAsDataURL(blob); });
+  const safeName = n => String(n || 'eskalys').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120);
+  /** Enregistre un fichier dans le téléphone puis ouvre la feuille de partage (Enregistrer dans Fichiers, AirDrop, mail…). */
+  async function saveFiles(files, title) {
+    const FS = P('Filesystem'), SH = P('Share');
+    if (!FS || !SH) throw new Error('partage indisponible');
+    const urls = [];
+    for (const f of files) { const w = await FS.writeFile({ path: safeName(f.name), data: await toB64(f), directory: 'CACHE' }); urls.push(w.uri); }
+    try { await SH.share({ title: title || files[0].name, files: urls, dialogTitle: title || files[0].name }); }
+    catch (e) { if (!/cancel/i.test(String(e && e.message))) throw e; }
+  }
+  window.eskSaveFile = (blob, name) => saveFiles([new File([blob], name, { type: blob.type })], name);
+
+  // le partage du navigateur est remplacé par celui du téléphone
+  navigator.canShare = () => true;
+  navigator.share = async (d = {}) => {
+    if (d.files && d.files.length) return saveFiles(d.files, d.title);
+    const SH = P('Share'); if (!SH) throw new Error('partage indisponible');
+    try { await SH.share({ title: d.title, text: d.text, url: d.url, dialogTitle: d.title }); }
+    catch (e) { if (/cancel/i.test(String(e && e.message))) { const a = new Error('annulé'); a.name = 'AbortError'; throw a; } throw e; }
+  };
+
+  // un autre site s'ouvre par-dessus l'appli (Safari ou Chrome intégré), l'appli reste là derrière
+  const external = u => { try { const x = new URL(u, location.href); return /^https?:$/.test(x.protocol) && x.origin !== location.origin; } catch (_) { return false; } };
+  window.eskOpen = url => { const B = P('Browser'); if (B && external(url)) { B.open({ url: String(url), presentationStyle: 'popover' }); return true; } location.href = url; return true; };
+  const open0 = window.open.bind(window);
+  window.open = (url, ...rest) => { if (url && external(url)) { window.eskOpen(url); return null; } return url ? open0(url, ...rest) : null; };
+  document.addEventListener('click', e => {
+    const a = e.target && e.target.closest && e.target.closest('a[href]'); if (!a || e.defaultPrevented) return;
+        if (external(a.href)) { e.preventDefault(); window.eskOpen(a.href); }
+  }, true);
+
+  /* connexion Google ou Apple : la page de connexion s'ouvre par-dessus l'appli,
+   * puis revient dans l'appli par le lien com.eskalys.app://login (à autoriser dans GOTRUE_URI_ALLOW_LIST) */
+  const RETOUR = 'com.eskalys.app://login';
+  window.eskNativeOAuth = async provider => {
+    const { data, error } = await sb.auth.signInWithOAuth({ provider, options: { redirectTo: RETOUR, skipBrowserRedirect: true } });
+    if (error || !data || !data.url) return { error: error || new Error('connexion impossible') };
+    await P('Browser').open({ url: data.url, presentationStyle: 'popover' }); return {};
+  };
+  const APP = P('App');
+  if (APP) APP.addListener('appUrlOpen', async e => {
+    const u = String(e && e.url || ''); if (!u.startsWith(RETOUR)) return;
+    try { await P('Browser').close(); } catch (_) { }
+    const q = new URLSearchParams((u.split('#')[1] || u.split('?')[1] || ''));
+    const at = q.get('access_token'), rt = q.get('refresh_token');
+    if (at && rt) { const { error } = await sb.auth.setSession({ access_token: at, refresh_token: rt }); if (!error) location.reload(); else if (typeof toast === 'function') toast('Connexion impossible, réessaie'); }
+    else if (q.get('error_description') && typeof toast === 'function') toast(q.get('error_description'));
+  });
+
+  // barre d'état et écran de démarrage
+  try { const SB = P('StatusBar'); if (SB) { SB.setOverlaysWebView({ overlay: true }); SB.setStyle({ style: document.documentElement.classList.contains('dark') ? 'DARK' : 'LIGHT' }); } } catch (_) { }
+  window.addEventListener('load', () => { try { const S = P('SplashScreen'); if (S) setTimeout(() => S.hide({ fadeOutDuration: 250 }), 350); } catch (_) { } });
+})();

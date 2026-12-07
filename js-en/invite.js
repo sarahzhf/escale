@@ -5,7 +5,7 @@
  */
 'use strict';
 const INV_TOKEN = (new URLSearchParams(location.search).get('j') || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
-const inviteUrl = tk => `${location.origin}${location.pathname}?j=${tk}`;
+const inviteUrl = tk => window.ESK_NATIVE ? `${window.ESK_SITE}/?j=${tk}` : `${location.origin}${location.pathname}?j=${tk}`;
 
 /* ---------- côté propriétaire ---------- */
 async function inviteSheet(tid) {

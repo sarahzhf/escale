@@ -11,3 +11,8 @@ services:
       GOTRUE_MAILER_SUBJECTS_RECOVERY: "Nouveau mot de passe Eskalys / New Eskalys password"
       GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: "Confirme ta nouvelle adresse / Confirm your new address"
       GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: "Ton lien de connexion Eskalys / Your Eskalys login link"
+
+  # v2.19 : notifications vers les applis App Store et Google Play (clé Firebase, voir serveur-stores)
+  functions:
+    environment:
+      FCM_SERVICE_ACCOUNT: "${FCM_SERVICE_ACCOUNT:-}"

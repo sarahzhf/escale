@@ -1,0 +1,28 @@
+{
+  "name": "eskalys-app",
+  "version": "2.19.0",
+  "private": true,
+  "description": "Eskalys pour l'App Store et Google Play (Capacitor). Les fichiers de l'appli viennent du dossier parent.",
+  "scripts": {
+    "web": "node copier-web.mjs",
+    "sync": "node copier-web.mjs && npx cap sync",
+    "ios": "node copier-web.mjs && npx cap sync ios && npx cap open ios",
+    "android": "node copier-web.mjs && npx cap sync android && npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor-firebase/messaging": "^8.7.0",
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/cli": "^9.1.0",
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.1.0",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0"
+  }
+}

@@ -193,8 +193,8 @@ function bindAuth(g) { g.querySelectorAll('[data-auth]').forEach(b => b.onclick 
   if (a === 'welcome') welcome(); else if (a === 'signup') signupForm(); else if (a === 'login') loginForm(); else if (a === 'forgot') forgotForm();
   else if (a === 'logout') logout();
   else if (a === 'eye') { const i = b.parentNode.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; b.setAttribute('aria-label', i.type === 'password' ? 'Afficher le mot de passe' : 'Masquer le mot de passe'); }
-  else if (a === 'apple') { const { error } = await sb.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: CFG.siteUrl || location.origin } }); if (error) toast(authError(error)); }
-  else if (a === 'google') { const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: CFG.siteUrl || location.origin } }); if (error) toast(authError(error)); } }); }
+  else if (a === 'apple') { const { error } = window.ESK_NATIVE ? await window.eskNativeOAuth('apple') : await sb.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: CFG.siteUrl || location.origin } }); if (error) toast(authError(error)); }
+  else if (a === 'google') { const { error } = window.ESK_NATIVE ? await window.eskNativeOAuth('google') : await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: CFG.siteUrl || location.origin } }); if (error) toast(authError(error)); } }); }
 
 /* ---------- après connexion ---------- */
 let started = false;
@@ -329,7 +329,8 @@ ACT.exportData = () => openPanel(`<h2>Télécharger mes données</h2><p class="s
       for (let i = 0; i < files.length; i += 50) { const part = files.slice(i, i + 50); const { data: urls } = await sb.storage.from('media').createSignedUrls(part, 600);
         for (const u of (urls || [])) { if (!u.signedUrl) continue; const r = await fetch(u.signedUrl); if (r.ok) { zip.file('photos/' + u.path.split('/').slice(1).join('/'), await r.blob()); } n++; st.textContent = `Photos : ${n} sur ${files.length}`; } }
       st.textContent = 'Création du fichier…'; const blob = await zip.generateAsync({ type: 'blob' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `eskalys-mes-donnees-${new Date().toISOString().slice(0, 10)}.zip`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      const zname = `eskalys-mes-donnees-${new Date().toISOString().slice(0, 10)}.zip`; if (window.ESK_NATIVE && window.eskSaveFile) { await window.eskSaveFile(blob, zname); st.textContent = 'Fichier prêt.'; busy(btn, false); return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = zname; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
       st.textContent = 'Fichier téléchargé.'; toast('Tes données sont téléchargées'); }
     catch (e) { st.textContent = 'Export impossible : ' + errMsg(e); }
     busy(btn, false); };
@@ -350,7 +351,7 @@ ACT.deleteAccount = () => { const hasPw = (ME.app_metadata && (ME.app_metadata.p
 /* ---------- démarrage ---------- */
 (async function boot() {
   if (!CFG.supabaseUrl || !CFG.supabaseAnonKey) { showGate('<h2>Configuration manquante</h2><p class="gtext">Renseigne js/config.js avec l’adresse et la clé publique de ton projet Supabase.</p>'); return; }
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !window.ESK_NATIVE) { // pas de service worker dans l'appli des stores : les fichiers y sont déjà
     // nouvelle version en ligne : elle prend la main et la page se recharge une fois, sans rien faire
     const had = !!navigator.serviceWorker.controller; let reloaded = false;
     // la mise à jour attend que l'appli passe en arrière-plan : plus de rechargement (ni d'animation d'ouverture) en pleine utilisation

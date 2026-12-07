@@ -4,6 +4,7 @@
 // Secrets utilisés (déjà en place pour la fonction push) : PUSH_SECRET, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY.
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import webpush from "npm:web-push@3.6.7";
+import { sendNative } from "./fcm.ts"; // applis App Store et Google Play (v2.19)
 
 const SECRET = Deno.env.get("PUSH_SECRET") ?? "";
 try { webpush.setVapidDetails("mailto:eskalys.app@gmail.com", Deno.env.get("VAPID_PUBLIC_KEY") ?? "", Deno.env.get("VAPID_PRIVATE_KEY") ?? ""); } catch (e) { console.error("Clés VAPID à corriger dans les secrets :", (e as Error).message); }
@@ -43,6 +44,7 @@ Deno.serve(async (req) => {
       try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: ttl, urgency: "high" }); sent++; }
       catch (e) { const code = (e as { statusCode?: number }).statusCode; if (code === 404 || code === 410) await db.from("push_subscriptions").delete().eq("endpoint", s.endpoint); }
     }
+    try { const m = JSON.parse(payload); sent += await sendNative(db, uid, { title: m.title, body: m.body, url: m.url, tag: m.tag }, true); } catch (_) { /* rien vers les applis natives */ }
   };
   // missions de groupe : l'organisatrice et tout l'équipage, chacun dans sa langue
   if (grp.length) {

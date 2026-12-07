@@ -111,7 +111,7 @@ function openBook(book, start = 0) {
     <div class="bk-bot" id="bkBot"></div>`;
   bkSize(); bkRender();
   const bookEl = $('bkBook');
-  const done = () => { bookEl.classList.remove('closed', 'opening'); const c = $('bkCover'); if (c) c.remove(); BK.busy = false; bkBar(); glPrefetch(); };
+  const done = () => { bookEl.classList.remove('closed', 'opening'); const c = $('bkCover'); if (c) c.remove(); if (!BK) return; BK.busy = false; bkBar(); glPrefetch(); }; // carnet refermé pendant l'ouverture
   if (start > 0 || reduced()) { done(); return; }
   setTimeout(() => { bookEl.classList.add('opening'); setTimeout(done, 1250); }, 650);
 }

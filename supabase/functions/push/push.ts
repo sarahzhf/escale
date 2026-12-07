@@ -2,8 +2,10 @@
 // Fichier autonome, à coller tel quel dans Supabase > Edge Functions > éditeur, nom de la fonction : push
 // Appelée uniquement par la base de données (secret partagé x-push-secret), jamais par l'appli.
 // Secrets nécessaires : PUSH_SECRET, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY (SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis par Supabase).
+// v2.19 : FCM_SERVICE_ACCOUNT en plus pour les applis des stores (voir fcm.ts, copié à côté de ce fichier).
 import { createClient } from "npm:@supabase/supabase-js@2.118.0";
 import webpush from "npm:web-push@3.6.7";
+import { sendNative } from "./fcm.ts"; // applis App Store et Google Play (v2.19)
 
 const SECRET = Deno.env.get("PUSH_SECRET") ?? "";
 try { webpush.setVapidDetails("mailto:eskalys.app@gmail.com", Deno.env.get("VAPID_PUBLIC_KEY") ?? "", Deno.env.get("VAPID_PRIVATE_KEY") ?? ""); } catch (e) { console.error("Clés VAPID à corriger dans les secrets :", (e as Error).message); }
@@ -71,6 +73,7 @@ Deno.serve(async (req) => {
       if ((st?.push_prefs ?? {}).voyage === false) continue;
       const m = eveMessage(t, st?.lang === "en");
       sent += await sendTo(t.owner_id, JSON.stringify({ title: m.title, body: m.body, url: m.url, tag: `eve-${t.id}` }));
+      sent += await sendNative(db, t.owner_id, { title: m.title, body: m.body, url: m.url, tag: `eve-${t.id}` });
     }
     return Response.json({ sent });
   }
@@ -86,12 +89,13 @@ Deno.serve(async (req) => {
   ]);
   const en = settings?.lang === "en";
   const m = message(n.kind, first(actor?.display_name, en), (ch as { data: { place?: string } | null }).data?.place ?? null, n.post_id, en);
-  if (!m || !subs?.length) return Response.json({ sent: 0 });
+  if (!m) return Response.json({ sent: 0 });
   if ((settings?.push_prefs ?? {})[m.cat] === false) return Response.json({ sent: 0, reason: "désactivé" });
 
-  const payload = JSON.stringify({ title: m.title, body: m.body, url: m.url, tag: `${n.kind}-${n.post_id ?? n.challenge_id ?? n.actor_id}` });
-  let sent = 0;
-  await Promise.all(subs.map(async (s) => {
+  const tag = `${n.kind}-${n.post_id ?? n.challenge_id ?? n.actor_id}`;
+  const payload = JSON.stringify({ title: m.title, body: m.body, url: m.url, tag });
+  let sent = await sendNative(db, n.user_id, { title: m.title, body: m.body, url: m.url, tag }, n.kind.startsWith("challenge"));
+  await Promise.all((subs ?? []).map(async (s) => {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload, { TTL: 86400, urgency: "normal" });
       sent++;

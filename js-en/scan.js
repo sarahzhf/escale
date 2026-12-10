@@ -147,7 +147,7 @@ ACT.ticketAdd = d => { const t = trip(d.trip); if (!t) return;
    <div class="seg wide" id="tk-k">${Object.entries(KIND_N).map(([k, n], i) => `<button type="button" data-k="${k}" class="${i ? '' : 'on'}">${KIND_IC[k]} ${n}</button>`).join('')}</div>
    <button class="btn full" id="tk-file" style="margin-top:14px">Choose a PDF or a photo<i>${SV.arrow}</i></button>
    <button class="btn2 wide" id="tk-hand" style="margin-top:8px">Fill it in manually</button>
-   <button class="btn2 wide pro-soon" disabled style="margin-top:8px">${SV.spark || '✦'} AI reading, more reliable · coming soon with PRO</button>${CLOSE()}`, p => {
+   ${typeof PRO !== 'undefined' && PRO.lock ? `<button class="btn2 wide pro-soon" disabled style="margin-top:8px">${SV.spark || '✦'} AI reading, more reliable · coming soon with PRO</button>` : ''}${CLOSE()}`, p => {
     let kind = 'avion'; p.querySelectorAll('#tk-k button').forEach(b => b.onclick = () => { kind = b.dataset.k; p.querySelectorAll('#tk-k button').forEach(x => x.classList.toggle('on', x === b)); });
     p.querySelector('#tk-hand').onclick = () => { closePanel(); setTimeout(() => ticketEdit(t.id, { id: uid(), kind, date: t.du }), 360); };
     p.querySelector('#tk-file').onclick = () => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/pdf,image/*';

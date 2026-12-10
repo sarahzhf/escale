@@ -262,7 +262,7 @@ async function friendsTab() {
    ${rec.length ? `<div class="sec"><h2>Requests received (${rec.length})</h2></div><div class="flist">${rec.map(friendRow).join('')}</div>` : ''}
    <div class="sec"><h2>My friends (${fr.length})</h2></div><div class="flist">${fr.map(friendRow).join('') || '<p class="small">Search for your friends by their name or their @username.</p>'}</div>
    ${sent.length ? `<div class="sec"><h2>Requests sent</h2></div><div class="flist">${sent.map(friendRow).join('')}</div>` : ''}
-   <button class="btn2 wide" data-act="inviteFriend" style="margin-top:16px">${SV.send}Invite a friend, get a free month of PRO</button>`;
+   <button class="btn2 wide" data-act="inviteFriend" style="margin-top:16px">${SV.send}${typeof PRO !== 'undefined' && PRO.lock ? 'Invite a friend, get a free month of PRO' : 'Invite a friend'}</button>`;
 }
 function friendRow(x) {
   const btn = x.relation === 'friend' ? `<button class="btn2" data-act="unfriend" data-u="${x.id}">Remove</button>`
@@ -293,8 +293,9 @@ ACT.declineReq = d => relAct(() => rpc('respond_friend', { p_requester: d.u, p_a
 ACT.cancelReq = d => relAct(() => rpc('remove_friend', { p_other: d.u }), 'Request cancelled');
 ACT.unfriend = d => openPanel(`<h2>Remove from your friends?</h2><p class="small" style="line-height:1.5">This person will no longer see your friends-only posts, and you won’t see theirs. Ongoing challenges between you will be cancelled.</p><button class="danger" data-act="unfriendOk" data-u="${d.u}" style="margin-top:16px">Remove from my friends</button>${CLOSE()}`, null, { nofocus: true });
 ACT.unfriendOk = d => { closePanel(); relAct(() => rpc('remove_friend', { p_other: d.u }), 'Removed from your friends'); };
-ACT.inviteFriend = () => { const url = `${CFG.siteUrl || location.origin}/?ami=${encodeURIComponent(PROFILE.handle || '')}`, txt = `I keep my travel journals on Eskalys. Sign up with my link and we each get a free month of PRO: ${url}`;
-  openPanel(`<h2>Invite a friend</h2><p class="small">Send your link. When your friend creates their account with it, you each get <b>a free month of PRO</b>.</p>
+ACT.inviteFriend = () => { const url = `${CFG.siteUrl || location.origin}/?ami=${encodeURIComponent(PROFILE.handle || '')}`, pro = typeof PRO !== 'undefined' && PRO.lock, // le mois de PRO offert n'est annoncé que quand le plan PRO est en vente
+    txt = pro ? `I keep my travel journals on Eskalys. Sign up with my link and we each get a free month of PRO: ${url}` : `I keep my travel journals on Eskalys. Join me with my link: ${url}`;
+  openPanel(`<h2>Invite a friend</h2>${pro ? '<p class="small">Send your link. When your friend creates their account with it, you each get <b>a free month of PRO</b>.</p>' : '<p class="small">Send your link to your friends so they can join you on Eskalys.</p>'}
     <div class="inv-link"><input readonly value="${esc(url)}" aria-label="Your invitation link"><button class="btn2" id="invCopy">Copy</button></div>
     <button class="btn full" id="invShare">${SV.send}Share my link</button>${CLOSE('Close')}`, p => {
     p.querySelector('#invCopy').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch (_) { p.querySelector('input').select(); } };
@@ -474,7 +475,7 @@ ACT.newChal = fromPanel(async d => {
 });
 
 /* ---------- notifications ---------- */
-const NK = { friend_request: 'wants to be your friend', friend_accept: 'accepted your request', reaction: 'reacted to your post', comment: 'commented on your post', challenge: "sent you a challenge", challenge_done: 'completed your challenge', carnet_invite: 'invites you to fill in their travel journal with them', reco_ask: 'is asking for your favourite places for their next trip', reco_new: 'shared a place for your next trip', reco_thanks: 'says thanks for your place', referral: 'joined Eskalys thanks to you: a free month of PRO for you both' };
+const NK = { friend_request: 'wants to be your friend', friend_accept: 'accepted your request', reaction: 'reacted to your post', comment: 'commented on your post', challenge: "sent you a challenge", challenge_done: 'completed your challenge', carnet_invite: 'invites you to fill in their travel journal with them', reco_ask: 'is asking for your favourite places for their next trip', reco_new: 'shared a place for your next trip', reco_thanks: 'says thanks for your place', get referral() { return typeof PRO !== 'undefined' && PRO.lock ? 'joined Eskalys thanks to you: a free month of PRO for you both' : 'joined Eskalys thanks to you'; } };
 let lastBadge = 0;
 async function updateBadges(force) {
   if (!ME || (!force && Date.now() - lastBadge < 20000)) return; lastBadge = Date.now();

@@ -338,12 +338,13 @@
   const enterEdit = () => { if (!BK || BK.edit) return; if (!curEntry()) { const k = BK.book.spreads.findIndex(x => x.kind === 'day'); if (k < 0) return; BK.i = k; }
     BK.edit = true; BK.sel = null; bkRender(); if (!BK.wide && !BK.zoom) bkZoom('l'); };
   const proLock = () => typeof PRO !== 'undefined' && PRO.lock && !PRO.has();
+  const proSale = () => typeof PRO !== 'undefined' && PRO.lock; // pastilles PRO visibles seulement quand le plan PRO est en vente
   ACT.bkModeles = () => { const en = curEntry(), t = bookTrip(); if (!t) return;
     openPanel(`<h2>Modèles</h2><p class="small">La page arrive décorée. Touche ensuite chaque emplacement pour y mettre ta photo. Tes photos déjà posées prennent place toutes seules, et ton texte est gardé.</p>
       <h3 class="mdl-h">Tout le carnet</h3><p class="small">Un thème décore toutes les pages, chacune avec sa mise en page, dans les mêmes couleurs. Les pages que tu ajoutes ensuite le suivent aussi.</p>
-      <div class="th-row">${THEMES.map(th => `<button class="th" data-th="${th.k}"><span class="th-pp">${th.mods.slice(0, 3).map(m => `<img src="icons/modeles/${m.k}.webp" alt="" loading="lazy" onerror="this.remove()">`).join('')}</span><b>${esc(th.n)}</b><em>${th.mods.length} mises en page</em>${th.pro ? '<span class="pro-tag">PRO</span>' : ''}</button>`).join('')}</div>
+      <div class="th-row">${THEMES.map(th => `<button class="th" data-th="${th.k}"><span class="th-pp">${th.mods.slice(0, 3).map(m => `<img src="icons/modeles/${m.k}.webp" alt="" loading="lazy" onerror="this.remove()">`).join('')}</span><b>${esc(th.n)}</b><em>${th.mods.length} mises en page</em>${th.pro && proSale() ? '<span class="pro-tag">PRO</span>' : ''}</button>`).join('')}</div>
       <h3 class="mdl-h">Juste cette page</h3>${en ? '' : `<p class="small">${t.entrees.length ? 'Va sur une page de journée pour lui choisir un modèle rien qu’à elle.' : 'Ajoute d’abord une page à ton carnet.'}</p>`}
-      <div class="mdl-grid"${en ? '' : ' hidden'}>${MODELES.map(m => `<button class="mdl" data-mdl="${m.k}"><img src="icons/modeles/${m.k}.webp" alt="" loading="lazy" onerror="this.remove()"><span class="mdl-pal">${m.pal.map(c => `<i style="background:${c}"></i>`).join('')}</span><b>${esc(m.n)}</b>${m.pro ? '<span class="pro-tag">PRO</span>' : ''}</button>`).join('')}</div>${CLOSE('Fermer')}`, p => {
+      <div class="mdl-grid"${en ? '' : ' hidden'}>${MODELES.map(m => `<button class="mdl" data-mdl="${m.k}"><img src="icons/modeles/${m.k}.webp" alt="" loading="lazy" onerror="this.remove()"><span class="mdl-pal">${m.pal.map(c => `<i style="background:${c}"></i>`).join('')}</span><b>${esc(m.n)}</b>${m.pro && proSale() ? '<span class="pro-tag">PRO</span>' : ''}</button>`).join('')}</div>${CLOSE('Fermer')}`, p => {
       p.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { const th = THEMES.find(x => x.k === b.dataset.th); if (!th) return;
         if (th.pro && proLock()) { ACT.carnetPaywall(); return; } closePanel(); setTimeout(() => applyTheme(th), 300); });
       p.querySelectorAll('[data-mdl]').forEach(b => b.onclick = () => { const m = MODELES.find(x => x.k === b.dataset.mdl); if (!m) return;

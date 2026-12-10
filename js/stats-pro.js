@@ -9,7 +9,7 @@
 'use strict';
 const SPX = { day: null, sim: null };
 const proOn = () => typeof proLocked !== 'function' || !proLocked();
-const proBadge = () => '<span class="pro-tag sm">PRO</span>';
+const proBadge = () => typeof PRO !== 'undefined' && PRO.lock ? '<span class="pro-tag sm">PRO</span>' : ''; // cachée tant que le plan PRO n'est pas en vente
 
 function statsProHTML(t, rows, total) {
   if (STX.scope === 'all') return proSection(proCompareHTML(rows, total));

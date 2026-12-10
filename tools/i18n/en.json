@@ -4483,5 +4483,8 @@
  "Les messages sont chiffrés : seul ton téléphone peut les lire.": "Messages are encrypted: only your phone can read them.",
  "Connexion impossible, réessaie": "Sign-in failed, please try again",
  "connexion impossible": "sign-in failed",
- "partage indisponible": "sharing unavailable"
+ "partage indisponible": "sharing unavailable",
+ "Je tiens mes carnets de voyage sur Eskalys. Rejoins-moi avec mon lien :": "I keep my travel journals on Eskalys. Join me with my link:",
+ "Envoie ton lien à tes amis pour qu’ils te rejoignent sur Eskalys.": "Send your link to your friends so they can join you on Eskalys.",
+ "a rejoint Eskalys grâce à toi": "joined Eskalys thanks to you"
 }

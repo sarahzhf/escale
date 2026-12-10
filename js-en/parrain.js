@@ -6,7 +6,7 @@
     if (typeof ME === 'undefined' || !ME || typeof SETTINGS === 'undefined' || !SETTINGS) return;
     clearInterval(t); let h = null; try { h = localStorage.getItem('escale:ami'); } catch (_) { } if (!h) return;
     try { const ok = await rpc('referral_claim', { p_handle: h }); localStorage.removeItem('escale:ami');
-      if (ok) { toast('Welcome! You and your friend get a free month of PRO'); try { const r = await sb.from('account_settings').select('pro_until').eq('user_id', ME.id).single(); if (r.data) SETTINGS.pro_until = r.data.pro_until; } catch (_) { } }
+      if (ok) { if (typeof PRO !== 'undefined' && PRO.lock) toast('Welcome! You and your friend get a free month of PRO'); try { const r = await sb.from('account_settings').select('pro_until').eq('user_id', ME.id).single(); if (r.data) SETTINGS.pro_until = r.data.pro_until; } catch (_) { } }
     } catch (_) { }
   }, 1500);
 })();

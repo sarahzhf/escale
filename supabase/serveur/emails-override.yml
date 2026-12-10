@@ -12,7 +12,12 @@ services:
       GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: "Confirme ta nouvelle adresse / Confirm your new address"
       GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: "Ton lien de connexion Eskalys / Your Eskalys login link"
 
-  # v2.19 : notifications vers les applis App Store et Google Play (clé Firebase, voir serveur-stores)
+  # v2.19 : notifications vers les applis App Store et Google Play (clé Firebase pour Android, clé Apple pour iPhone, voir serveur-stores)
   functions:
     environment:
       FCM_SERVICE_ACCOUNT: "${FCM_SERVICE_ACCOUNT:-}"
+      # v2.19.5 : iPhone directement par Apple (voir serveur-stores/ajouter-cle-apple.sh)
+      APNS_KEY: "${APNS_KEY:-}"
+      APNS_KEY_ID: "${APNS_KEY_ID:-}"
+      APNS_TEAM_ID: "${APNS_TEAM_ID:-}"
+      APNS_TOPIC: "${APNS_TOPIC:-com.eskalys.app}"

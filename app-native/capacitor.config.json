@@ -17,26 +17,15 @@
       "backgroundColor": "#E8DCC6",
       "showSpinner": false
     },
-    "FirebaseMessaging": {
+    "StatusBar": {
+      "overlaysWebView": true
+    },
+    "PushNotifications": {
       "presentationOptions": [
         "badge",
         "sound",
         "alert"
       ]
-    },
-    "StatusBar": {
-      "overlaysWebView": true
-    }
-  },
-  "experimental": {
-    "ios": {
-      "spm": {
-        "packageOptions": {
-          "@capacitor-firebase/messaging": {
-            "symlink": true
-          }
-        }
-      }
     }
   }
 }

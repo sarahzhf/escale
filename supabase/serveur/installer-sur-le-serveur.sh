@@ -26,8 +26,8 @@ copy push       "$SRC/functions/push/push.ts"
 copy missions   "$SRC/functions/missions/missions.ts"
 copy prix       "$SRC/functions/prix/index.ts"
 copy infos-pays "$SRC/functions/infos-pays/index.ts"
-# v2.19 : envoi vers les applis des stores (Firebase), utilisé par push et missions
-cp "$SRC/functions/push/fcm.ts" "$FN/push/fcm.ts"; cp "$SRC/functions/push/fcm.ts" "$FN/missions/fcm.ts"; echo "  envoi Firebase ajouté à push et missions"
+# v2.19 : envoi vers les applis des stores, utilisé par push et missions (v2.19.5 : iPhone directement par Apple, apns.ts)
+for f in fcm.ts apns.ts; do cp "$SRC/functions/push/$f" "$FN/push/$f"; cp "$SRC/functions/push/$f" "$FN/missions/$f"; done; echo "  envoi vers les applis (Apple pour iPhone, Firebase pour Android) ajouté à push et missions"
 
 # 3. Les e-mails bilingues (confirmation, mot de passe oublié, changement d'adresse, lien de connexion)
 OV="$DOCKER/docker-compose.override.yml"

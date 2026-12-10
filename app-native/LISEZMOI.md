@@ -3,7 +3,7 @@
 L'appli des stores, c'est la même appli que le site, emballée avec Capacitor. Le dossier `app-native` contient les deux projets (iOS dans `ios/`, Android dans `android/`). Les fichiers de l'appli viennent du dossier parent, copiés dans `www/` par `npm run sync`.
 
 Ce qui change dans l'appli des stores (fichier js/native.js) :
-- les notifications sont de vraies notifications du téléphone (Firebase), même sur iPhone sans écran d'accueil ;
+- les notifications sont de vraies notifications du téléphone, même sur iPhone sans écran d'accueil : sur iPhone, le serveur les envoie directement par Apple (sans Firebase) ; sur Android, par Firebase (v2.19.5) ;
 - les exports (PDF, Excel, mes données) ouvrent la feuille de partage du téléphone ;
 - les liens vers d'autres sites s'ouvrent par-dessus l'appli ;
 - la connexion Google ou Apple revient dans l'appli (lien com.eskalys.app://login) ;
@@ -33,29 +33,34 @@ npm run sync
 1. developer.apple.com/programs, s'inscrire avec ton identifiant Apple (99 $ par an). En tant que particulier, c'est le plus simple ; la validation peut prendre 1 à 2 jours.
 2. Une fois validé, dans Certificates, Identifiers & Profiles :
    - Identifiers, bouton +, App IDs, App : description Eskalys, Bundle ID explicite `com.eskalys.app`. Cocher Push Notifications et Sign in with Apple. Enregistrer.
-   - Keys, bouton + : nom « Eskalys notifications », cocher Apple Push Notifications service (APNs). Télécharger le fichier .p8 (une seule fois possible !) et noter le Key ID et ton Team ID (en haut à droite).
+   - Keys, bouton + : nom « Eskalys APNs », cocher Apple Push Notifications service (APNs). Télécharger le fichier .p8 (une seule fois possible !) et noter le Key ID et ton Team ID (en haut à droite).
+
+Fait le 10 déc. 2026 : Team ID RQ568645RU, App ID com.eskalys.app (Push Notifications, Sign in with Apple, Associated Domains), clés « Eskalys APNs » et « Eskalys Sign In ».
 
 
-## Étape 3. Le projet Firebase (toi, gratuit)
+## Étape 3. Le projet Firebase, pour Android seulement (toi, gratuit)
 
-1. console.firebase.google.com, Ajouter un projet « Eskalys ». Google Analytics : non.
-2. Ajouter une appli Android : nom de package `com.eskalys.app`. Télécharger `google-services.json` et le mettre dans `app-native/android/app/`.
-3. Ajouter une appli iOS : ID du bundle `com.eskalys.app`. Télécharger `GoogleService-Info.plist`.
-4. Paramètres du projet, Cloud Messaging, configuration de l'appli Apple : « Importer » la clé APNs (.p8) avec son Key ID et ton Team ID.
-5. Paramètres du projet, Comptes de service, « Générer une nouvelle clé privée ». Tu obtiens un fichier JSON : c'est la clé qui permet au serveur d'envoyer les notifications. Ne l'envoie à personne, ne le mets pas dans le dépôt.
+L'iPhone n'utilise pas Firebase : ses notifications partent directement du serveur vers Apple, avec la clé « Eskalys APNs » (étape 4).
 
-Ces deux fichiers (google-services.json et GoogleService-Info.plist) ne sont pas secrets, mais ils restent hors du dépôt public par prudence.
+1. console.firebase.google.com, Ajouter un projet « Eskalys », avec le compte eskalys.app@gmail.com. Google Analytics : non.
+2. Ajouter une appli Android : nom de package `com.eskalys.app`. Télécharger `google-services.json` et le mettre dans `app-native/android/app/`. Pas d'appli iOS dans Firebase.
+3. Paramètres du projet, Comptes de service, « Générer une nouvelle clé privée ». Tu obtiens un fichier JSON : c'est la clé qui permet au serveur d'envoyer les notifications Android. Ne l'envoie à personne, ne le mets pas dans le dépôt.
+
+google-services.json n'est pas secret, mais il reste hors du dépôt public par prudence.
 
 
 ## Étape 4. Le serveur (une fois, après « publie »)
 
-Depuis le Mac, envoyer le dossier supabase à jour et la clé Firebase :
+Depuis le Mac, envoyer le dossier supabase à jour, la clé Apple (.p8 de « Eskalys APNs ») et la clé Firebase :
 
 ```
 scp -r ~/Chemin/vers/escale/supabase sarah@api.eskalys.com:~/eskalys-supabase
+scp ~/Chemin/vers/AuthKey_XXXXXXXXXX.p8 sarah@api.eskalys.com:~/
 scp ~/Downloads/NOM-DU-FICHIER-firebase.json sarah@api.eskalys.com:~/cle-firebase.json
 ssh sarah@api.eskalys.com
 ```
+
+Garde ton exemplaire du .p8 au chaud sur le Mac : le script efface la copie envoyée sur le serveur.
 
 Puis sur le serveur :
 
@@ -64,10 +69,11 @@ Puis sur le serveur :
 
 ```
 bash ~/eskalys-supabase/serveur/installer-sur-le-serveur.sh
+bash ~/eskalys-supabase/serveur-stores/ajouter-cle-apple.sh ~/AuthKey_XXXXXXXXXX.p8
 bash ~/eskalys-supabase/serveur-stores/ajouter-cle-firebase.sh ~/cle-firebase.json
 ```
 
-Le premier met à jour les fonctions push et missions, autorise les pages de l'appli des stores pour l'assistant IA (capacitor://localhost et https://localhost) et ajoute le retour de connexion com.eskalys.app://login. Le second range la clé Firebase et supprime le fichier JSON du serveur.
+Le premier met à jour les fonctions push et missions (avec apns.ts pour l'iPhone), autorise les pages de l'appli des stores pour l'assistant IA (capacitor://localhost et https://localhost) et ajoute le retour de connexion com.eskalys.app://login. Le deuxième range la clé Apple (APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID) et la branche sur les fonctions. Le troisième range la clé Firebase (Android). Les deux derniers suppriment le fichier de clé du serveur.
 
 3. MapTiler (cloud.maptiler.com, Account, Keys, ta clé) : ajouter `capacitor://localhost` et `https://localhost` aux origines autorisées, sinon la carte reste vide dans l'appli.
 
@@ -75,11 +81,12 @@ Le premier met à jour les fonctions push et missions, autorise les pages de l'a
 ## Étape 5. iPhone (Xcode)
 
 1. Dans le Terminal : `cd app-native` puis `npm run ios`. Xcode s'ouvre.
-2. Glisser `GoogleService-Info.plist` dans le dossier App (à gauche, à côté d'Info.plist), cocher « Copy items if needed » et la cible App.
-3. Glisser aussi les dossiers `ios/App/App/en.lproj` et `fr.lproj` de la même façon : ce sont les phrases d'autorisation (photos, appareil photo) en anglais et en français.
+2. Pas de fichier Firebase pour l'iPhone (v2.19.5).
+3. Glisser les dossiers `ios/App/App/en.lproj` et `fr.lproj` de la même façon : ce sont les phrases d'autorisation (photos, appareil photo) en anglais et en français.
 4. Cliquer sur App (tout en haut à gauche), onglet Signing & Capabilities :
    - Team : ton compte développeur ;
-   - vérifier que Push Notifications et Background Modes (Remote notifications) sont là, sinon bouton + Capability.
+   - vérifier que Push Notifications et Associated Domains sont là, sinon bouton + Capability. Background Modes n'est plus nécessaire.
+   - Xcode remplace tout seul « development » par « production » dans les droits de notification quand tu fais une Archive pour l'App Store : rien à changer.
 5. Brancher ton iPhone, le choisir en haut, bouton Lecture. Tester : connexion, carnet, photo, notifications (Profil, Notifications, « Notifications sur ce téléphone »), export.
 6. Pour envoyer : menu Product, Archive, puis Distribute App, App Store Connect.
 

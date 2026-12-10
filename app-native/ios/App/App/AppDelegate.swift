@@ -6,17 +6,14 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
-    // notifications : le téléphone donne son adresse de notification à Firebase
+    // notifications (v2.19.5) : le téléphone reçoit son jeton Apple, transmis à l'appli (module PushNotifications de Capacitor),
+    // qui l'enregistre sur le serveur Eskalys ; le serveur envoie ensuite directement par Apple, sans Firebase
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: deviceToken)
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
-    }
-
-    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
-        NotificationCenter.default.post(name: Notification.Name.init("didReceiveRemoteNotification"), object: completionHandler, userInfo: userInfo)
     }
 
     func application(

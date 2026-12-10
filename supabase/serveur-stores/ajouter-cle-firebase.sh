@@ -5,6 +5,7 @@
 set -euo pipefail
 JSON="${1:-}"
 [ -f "$JSON" ] || { echo "Donne le chemin du fichier JSON : bash $0 ~/cle-firebase.json"; exit 1; }
+JSON=$(readlink -f "$JSON")
 grep -q '"private_key"' "$JSON" && grep -q '"client_email"' "$JSON" || { echo "Ce fichier n'est pas une clé de compte de service Firebase."; exit 1; }
 DOCKER="${SUPABASE_DOCKER:-}"
 if [ -z "$DOCKER" ]; then for d in "$HOME/supabase/docker" "$HOME/supabase-project" "$HOME/supabase" /opt/supabase/docker /root/supabase/docker; do

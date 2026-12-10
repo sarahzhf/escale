@@ -4501,5 +4501,7 @@
  "Vert": "Green",
  "Moutarde": "Mustard",
  "Chocolat": "Chocolate",
- "Terracotta": "Terracotta"
+ "Terracotta": "Terracotta",
+ "pas de jeton": "no token",
+ "Notifications indisponibles pour le moment, réessaie plus tard": "Notifications are unavailable right now, try again later"
 }

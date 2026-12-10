@@ -3,31 +3,38 @@
   const KEY = (window.ESCALE_CONFIG || {}).vapidPublicKey || '';
   const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  /* appli des stores (v2.19) : notifications natives par Firebase, à la place du Web Push */
-  const FM = window.ESK_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseMessaging;
+  /* appli des stores (v2.19.5) : notifications natives par le module officiel de Capacitor.
+     iPhone : jeton Apple (APNs), envoyé directement par Apple. Android : jeton Firebase (FCM). Le serveur choisit selon le téléphone. */
+  const FM = window.ESK_NATIVE && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications;
   const TOKK = 'eskalys:fcm';
   let natPerm = 'default';
   const mapPerm = r => (r && r.receive === 'granted' ? 'granted' : r && r.receive === 'denied' ? 'denied' : 'default');
   const perm = () => (FM ? natPerm : (typeof Notification !== 'undefined' ? Notification.permission : 'denied'));
   const supported = () => (FM ? true : 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && !!KEY);
   const lsTok = v => { try { if (v === undefined) return localStorage.getItem(TOKK) || ''; if (v) localStorage.setItem(TOKK, v); else localStorage.removeItem(TOKK); } catch (_) { return ''; } };
-  async function natRegister() {
-    const { token } = await FM.getToken(); if (!token) return false;
-    await rpc('native_push_register', { p_token: token, p_platform: window.ESK_PLATFORM === 'ios' ? 'ios' : 'android' });
-    lsTok(token); return true;
+  // le téléphone donne son jeton par un événement, après register()
+  let tokWait = null;
+  const sendTok = async token => { if (!token || typeof ME === 'undefined' || !ME) return false;
+    await rpc('native_push_register', { p_token: token, p_platform: window.ESK_PLATFORM === 'ios' ? 'ios' : 'android' }); lsTok(token); return true; };
+  function natRegister() {
+    return new Promise((ok, ko) => { const to = setTimeout(() => { tokWait = null; ko(new Error('no token')); }, 20000);
+      tokWait = { ok: v => { clearTimeout(to); tokWait = null; ok(v); }, ko: e => { clearTimeout(to); tokWait = null; ko(e); } };
+      FM.register().catch(e => tokWait && tokWait.ko(e)); });
   }
   async function natEnable() {
     natPerm = mapPerm(await FM.requestPermissions());
     if (natPerm !== 'granted') { toast(natPerm === 'denied' ? 'Notifications blocked: allow them for Eskalys in your phone settings' : 'Notifications not turned on'); return false; }
-    return natRegister();
+    try { return await natRegister(); } catch (_) { toast('Notifications are unavailable right now, try again later'); return false; }
   }
-  async function natDisable() { const t = lsTok(); lsTok(''); try { if (t) await rpc('native_push_unregister', { p_token: t }); } catch (_) { } try { await FM.deleteToken(); } catch (_) { } }
+  async function natDisable() { const t = lsTok(); lsTok(''); try { if (t) await rpc('native_push_unregister', { p_token: t }); } catch (_) { } try { await FM.unregister(); } catch (_) { } }
   if (FM) {
     FM.checkPermissions().then(r => { natPerm = mapPerm(r); }).catch(() => { });
     if (window.ESK_PLATFORM === 'android') FM.createChannel({ id: 'eskalys', name: 'Eskalys', description: 'Challenges, friends, postcards and reminders', importance: 4, visibility: 1 }).catch(() => { });
-    FM.addListener('tokenReceived', e => { if (e && e.token && perm() === 'granted' && typeof ME !== 'undefined' && ME && e.token !== lsTok()) natRegister().catch(() => { }); });
+    // nouveau jeton (premier enregistrement, ou jeton changé par le téléphone)
+    FM.addListener('registration', async e => { const v = e && e.value; try { const sent = v && (v !== lsTok() || tokWait) ? await sendTok(v) : !!v; if (tokWait) tokWait.ok(sent); } catch (err) { if (tokWait) tokWait.ko(err); } });
+    FM.addListener('registrationError', e => { if (tokWait) tokWait.ko(new Error((e && e.error) || 'erreur')); });
     // toucher une notification ouvre le bon écran, même si l'appli était fermée
-    FM.addListener('notificationActionPerformed', e => { const u = e && e.notification && e.notification.data && e.notification.data.url; if (!u) return;
+    FM.addListener('pushNotificationActionPerformed', e => { const u = e && e.notification && e.notification.data && e.notification.data.url; if (!u) return;
       let n = 0; const t = setInterval(() => { n++; const ok = typeof ME !== 'undefined' && ME && typeof current !== 'undefined' && current; if (ok || n > 100) { clearInterval(t); if (ok) openTarget(u); } }, 150); });
     // à la déconnexion, ce téléphone ne reçoit plus les notifications du compte
     window.addEventListener('load', () => { if (typeof logout === 'function') { const l0 = logout; logout = async scope => { await natDisable(); return l0(scope); }; } });

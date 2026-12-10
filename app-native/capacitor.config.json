@@ -26,6 +26,10 @@
         "sound",
         "alert"
       ]
+    },
+    "Keyboard": {
+      "resize": "native",
+      "resizeOnFullScreen": true
     }
   }
 }

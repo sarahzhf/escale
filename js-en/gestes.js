@@ -1,5 +1,4 @@
 /* Eskalys : gestes du téléphone.
- *  - glisser depuis le bord gauche vers la droite = retour (ferme aussi un carnet ou une feuille ouverte), sans aucun signe à l'écran ;
  *  - tirer vers le bas tout en haut d'un écran = recharger ses données, sans aucun signe à l'écran ;
  *  - bouton « retour en haut » sur les écrans longs. */
 (() => {
@@ -11,24 +10,9 @@
   const screenEl = () => document.querySelector('.screen:not([hidden])');
   const gated = () => document.body.classList.contains('gated');
 
-  /* retour par le bord gauche */
-  let eg = null;
-  document.addEventListener('touchstart', e => {
-    const t = e.touches[0]; if (e.touches.length !== 1 || gated()) return;
-    const r = phone.getBoundingClientRect();
-    if (t.clientX - r.left <= 24) eg = { x: t.clientX, y: t.clientY, dx: 0 };
-  }, { passive: true });
-  document.addEventListener('touchmove', e => {
-    if (!eg) return; const t = e.touches[0]; eg.dx = t.clientX - eg.x; const dy = Math.abs(t.clientY - eg.y);
-    if (dy > 40 && dy > eg.dx) eg = null;
-  }, { passive: true });
-  document.addEventListener('touchend', () => {
-    if (!eg) return; const go = eg.dx > 80; eg = null;
-    if (!go) return;
-    if (panelOpen()) closePanel();
-    else if (bookOpen()) { if (BK.zoom && !BK.wide) { if (BK.edit) ACT.bkEdit(); bkZoom(null); } else closeBook(); }
-    else if (current !== 'home') ACT.back();
-  });
+  /* v2.19.7 : plus de retour en glissant depuis le bord gauche (il se déclenchait en faisant défiler une liste vers la droite) :
+     chaque écran a son bouton retour. */
+  const eg = null;
 
   /* tirer vers le bas pour recharger */
   let pg = null, busy = false;
@@ -73,4 +57,17 @@
   let n = 0; const show = () => { bar.hidden = n === 0; bar.querySelector('span').textContent = n > 1 ? `Uploading ${n} photos…` : 'Uploading the photo…'; };
   const up0 = uploadPhoto;
   uploadPhoto = async (...a) => { n++; show(); try { return await up0(...a); } finally { n--; show(); } };
+})();
+
+/* v2.19.7 : le clavier ne cache plus le champ où l'on écrit.
+   Appli des stores : la page se réduit au-dessus du clavier (module Keyboard, resize native), puis le champ est ramené au milieu.
+   Safari sur iPhone : les feuilles du bas remontent de la hauteur du clavier (--kb). */
+(() => {
+  const isField = el => el && (el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),textarea,select,[contenteditable="true"],[contenteditable=""]'));
+  document.addEventListener('focusin', e => { const el = e.target; if (!isField(el)) return;
+    setTimeout(() => { if (document.activeElement !== el) return; try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { el.scrollIntoView(); } }, 350); });
+  const vv = window.visualViewport; if (!vv) return;
+  const root = document.documentElement;
+  const fit = () => { const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)); root.style.setProperty('--kb', (kb > 80 ? kb : 0) + 'px'); document.body.classList.toggle('kb-open', kb > 80); };
+  vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
 })();

@@ -26,12 +26,13 @@ ACT.aiPaywall = () => openPanel(`<div class="exp-pay"><span class="pro-tag big">
 
 /* ---------- carnet : ce qui reste gratuit ---------- */
 const FREE = {
-  font: ['carnet', 'moderne', 'machine'],
-  paper: ['ligne', 'blanc', 'quadrille', 'kraft'],
-  fr: ['polaroid', 'simple', 'cercle', 'aucun', 'blanc', 'arrondi', 'arche'],
-  lt: ['label', 'tile'],
+  // v2.19.7 (retours de Sarah) : plus d'éléments gratuits, et au moins un par catégorie
+  font: ['carnet', 'moderne', 'machine', 'romantique', 'magazine'],
+  paper: ['ligne', 'blanc', 'quadrille', 'points', 'kraft', 'rose', 'ivoire', 'ciel', 'sauge', 'millimetre', 'aquarelle'],
+  fr: ['polaroid', 'simple', 'cercle', 'aucun', 'blanc', 'arrondi', 'arche', 'ovale', 'rond', 'timbre', 'film', 'scotch', 'ombre', 'kraft', 'festonne', 'or-ovale', 'coeur-rose'],
+  lt: ['label', 'tile', 'bead', 'serif'],
   bk: ['eskalys', 'creme', 'rose', 'bleu', 'sauge'], // v2.19.4 : Eskalys, Crème, Rose poudré, Bleu ciel et Vert
-  emoji: 24, doodle: 8, deco: 4
+  emoji: 40, doodle: 16, deco: 7, stk3d: 3 // stk3d : les 3 premiers stickers en relief de chaque collection
 };
 function proItem(b) { // le bouton correspond-il à un élément réservé à PRO ?
   if (!b || !b.dataset) return false; const d = b.dataset;
@@ -41,7 +42,7 @@ function proItem(b) { // le bouton correspond-il à un élément réservé à PR
   if (d.lt) return !FREE.lt.includes(d.lt);
   if (d.act === 'bkSetColor' && d.k) return !FREE.bk.includes(d.k);
   if (d.add === 'e' && d.v) return typeof STK !== 'undefined' && STK.e.indexOf(d.v) >= FREE.emoji;
-  if (d.add === 'd' && d.v && window.STKI && STKI[d.v]) return true; // fleurs et nœuds en 3D : collection PRO
+  if (d.add === 'd' && d.v && window.STKI && STKI[d.v]) return !(window.STK_SETS || []).some(([, , items]) => Object.keys(items).indexOf(d.v) > -1 && Object.keys(items).indexOf(d.v) < FREE.stk3d); // stickers en relief : les premiers de chaque collection sont gratuits
   if (d.add === 'd' && d.v) { if (typeof DOODLES !== 'undefined' && DOODLES[d.v]) return Object.keys(DOODLES).indexOf(d.v) >= FREE.doodle; if (typeof DECOS !== 'undefined' && DECOS[d.v]) return Object.keys(DECOS).indexOf(d.v) >= FREE.deco; }
   return false; }
 const PRO_SEL = '[data-font],[data-paper],[data-fr],[data-lt],[data-act="bkSetColor"],[data-add]';

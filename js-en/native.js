@@ -47,8 +47,17 @@
   window.open = (url, ...rest) => { if (url && external(url)) { window.eskOpen(url); return null; } return url ? open0(url, ...rest) : null; };
   document.addEventListener('click', e => {
     const a = e.target && e.target.closest && e.target.closest('a[href]'); if (!a || e.defaultPrevented) return;
-        if (external(a.href)) { e.preventDefault(); window.eskOpen(a.href); }
+        if (external(a.href)) { e.preventDefault(); window.eskOpen(a.href); return; }
+    // v2.19.7 : les pages de l'appli ouvertes « dans un nouvel onglet » (conditions, confidentialité, mentions légales)
+    // ne s'ouvraient pas du tout dans l'appli : elles s'affichent maintenant par-dessus, avec un bouton pour fermer
+    if (a.target === '_blank' && /\.html(\?|#|$)/.test(a.getAttribute('href') || '')) { e.preventDefault(); openDoc(a.href); }
   }, true);
+  function openDoc(url) {
+    const ov = document.createElement('div'); ov.className = 'doc-ov'; ov.setAttribute('role', 'dialog');
+    ov.innerHTML = `<div class="doc-bar"><button type="button" class="doc-close">Close</button></div><iframe src="${url.replace(/"/g, '&quot;')}" title="Document"></iframe>`;
+    ov.querySelector('.doc-close').onclick = () => ov.remove();
+    document.body.appendChild(ov);
+  }
 
   /* connexion Google ou Apple : la page de connexion s'ouvre par-dessus l'appli,
    * puis revient dans l'appli par le lien com.eskalys.app://login (à autoriser dans GOTRUE_URI_ALLOW_LIST) */

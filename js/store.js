@@ -131,7 +131,7 @@ async function sync() {
     backoff = 0; setOnline(true); writeCache(); flushMediaDeletes();
     const had = PENDING.size; updatePending(); if (had && wasOffline) { wasOffline = false; toast('Connexion retrouvée : tout est synchronisé'); if (typeof refresh === 'function') refresh(); }
   } catch (e) {
-    if (isNetwork(e)) { setOnline(false); backoff = Math.min(60000, (backoff || 2500) * 2); setTimeout(sync, backoff); }
+    if (isNetwork(e)) { console.warn('sync hors connexion', e); setOnline(false); backoff = Math.min(60000, (backoff || 2500) * 2); setTimeout(sync, backoff); }
     else if (!NO_PX && /countries/.test(e.message || '')) { NO_PX = true; again = true; } // script SQL v2.17 pas encore lancé : les pays en plus restent sur cet appareil
     else if (!NO_OW && /one_way|open_end/.test(e.message || '')) { NO_OW = true; again = true; } // script SQL pas encore lancé : on envoie sans ces colonnes
     else {
@@ -142,7 +142,12 @@ async function sync() {
   } finally { syncing = false; if (again) sync(); }
 }
 const isNetwork = e => !e || e.name === 'TypeError' || /fetch|network|Failed to fetch|Load failed/i.test(e.message || '') || e.status === 0;
-function setOnline(on) { if (!on) { wasOffline = true; updatePending(); } document.body.classList.toggle('offline', !on); }
+// v2.19.7 : le bandeau « hors connexion » s'affiche 3 secondes quand la connexion se perd, puis se range (l'état reste dans body.offline)
+let offT = null;
+function setOnline(on) { const was = document.body.classList.contains('offline');
+  if (!on) { wasOffline = true; updatePending(); if (!was) { document.body.classList.add('offline-show'); clearTimeout(offT); offT = setTimeout(() => document.body.classList.remove('offline-show'), 3000); } }
+  else { clearTimeout(offT); document.body.classList.remove('offline-show'); }
+  document.body.classList.toggle('offline', !on); }
 // nouvelle tentative régulière tant que quelque chose attend (réseau capricieux en voyage)
 setInterval(() => { if (ME && SNAP && !syncing && PENDING.size && navigator.onLine) sync(); }, 30000);
 addEventListener('online', () => { setOnline(true); sync(); });

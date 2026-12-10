@@ -214,7 +214,7 @@ async function afterLogin(skipMfa) {
   if (!offlineStart && typeof needsSignupQuestions === 'function' && needsSignupQuestions()) return signupQuestions();
   if (typeof curLoad === 'function') curLoad();
   if (cache && cache.SNAP) { S = { user: S.user, trips: cache.S.trips, envies: cache.S.envies }; SNAP = cache.SNAP; }
-  try { if (cache && hasPending()) await sync(); await loadData(); } catch (e) { if (!cache) { toast('Your journals can’t be loaded. Check your connection.'); } setOnline(!isNetwork(e)); }
+  try { if (cache && hasPending()) await sync(); await loadData(); } catch (e) { console.warn('chargement', e); if (!cache) { toast('Your journals can’t be loaded. Check your connection.'); } setOnline(!isNetwork(e)); }
   if (!SETTINGS.onboarding_done) return onboarding(0);
   hideGate(); started = true; go(current && $('s-' + current) && current !== 'carnet' ? current : 'home'); updateBadges(true);
 }

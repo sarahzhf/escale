@@ -25,6 +25,14 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="com.eskalys.app" android:host="login" />
+                <data android:scheme="com.eskalys.app" android:host="open" />
+            </intent-filter>
+            <!-- liens eskalys.com/app (invitations, confirmation, mot de passe) : ouverts directement dans l'appli -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="eskalys.com" android:pathPrefix="/app" />
             </intent-filter>
         </activity>
 

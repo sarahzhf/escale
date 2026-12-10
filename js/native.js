@@ -12,9 +12,10 @@
   if (!NATIVE) return;
   document.documentElement.classList.add('native', 'native-' + window.ESK_PLATFORM);
   // les liens envoyés par mail ou partagés pointent vers le site, pas vers l'intérieur de l'appli
-  const SITE = 'https://eskalys.netlify.app';
-  if (window.ESCALE_CONFIG && !window.ESCALE_CONFIG.siteUrl) window.ESCALE_CONFIG = Object.freeze(Object.assign({}, window.ESCALE_CONFIG, { siteUrl: SITE }));
-  window.ESK_SITE = (window.ESCALE_CONFIG && window.ESCALE_CONFIG.siteUrl) || SITE;
+  // ils passent par eskalys.com/app : avec l'appli installée, le téléphone ouvre l'appli ; sinon une page propose de la télécharger
+  const SITE = 'https://eskalys.com/app';
+  if (window.ESCALE_CONFIG) window.ESCALE_CONFIG = Object.freeze(Object.assign({}, window.ESCALE_CONFIG, { siteUrl: SITE }));
+  window.ESK_SITE = SITE;
   const P = n => (C.Plugins && C.Plugins[n]) || null;
 
   const toB64 = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = ko; r.readAsDataURL(blob); });
@@ -58,14 +59,30 @@
     await P('Browser').open({ url: data.url, presentationStyle: 'popover' }); return {};
   };
   const APP = P('App');
-  if (APP) APP.addListener('appUrlOpen', async e => {
-    const u = String(e && e.url || ''); if (!u.startsWith(RETOUR)) return;
-    try { await P('Browser').close(); } catch (_) { }
-    const q = new URLSearchParams((u.split('#')[1] || u.split('?')[1] || ''));
-    const at = q.get('access_token'), rt = q.get('refresh_token');
-    if (at && rt) { const { error } = await sb.auth.setSession({ access_token: at, refresh_token: rt }); if (!error) location.reload(); else if (typeof toast === 'function') toast('Connexion impossible, réessaie'); }
-    else if (q.get('error_description') && typeof toast === 'function') toast(q.get('error_description'));
-  });
+  /* un lien Eskalys ouvre l'appli : invitation (?j=), confirmation ou nouveau mot de passe (?token_hash=…&type=…).
+   * L'appli recharge sa page avec les mêmes paramètres, et son démarrage habituel fait le reste. */
+  const VU = 'eskalys:lien';
+  const ouvrirLien = async url => {
+    const u = String(url || '');
+    if (u.startsWith(RETOUR)) {   // retour de la connexion Google ou Apple
+      try { await P('Browser').close(); } catch (_) { }
+      const q = new URLSearchParams((u.split('#')[1] || u.split('?')[1] || ''));
+      const at = q.get('access_token'), rt = q.get('refresh_token');
+      if (at && rt) { const { error } = await sb.auth.setSession({ access_token: at, refresh_token: rt }); if (!error) location.reload(); else if (typeof toast === 'function') toast('Connexion impossible, réessaie'); }
+      else if (q.get('error_description') && typeof toast === 'function') toast(q.get('error_description'));
+      return;
+    }
+    let x; try { x = new URL(u); } catch (_) { return; }
+    const lien = (x.protocol === 'https:' && /(^|\.)eskalys\.com$/.test(x.hostname) && /^\/app(\/|$)/.test(x.pathname)) || (x.protocol === 'com.eskalys.app:' && x.hostname === 'open');
+    if (!lien || !(x.search || x.hash)) return;
+    try { if (sessionStorage.getItem(VU) === u) return; sessionStorage.setItem(VU, u); } catch (_) { }
+    location.replace(location.pathname + x.search + x.hash);
+  };
+  if (APP) {
+    APP.addListener('appUrlOpen', e => ouvrirLien(e && e.url));
+    // appli lancée par le lien (elle était fermée)
+    if (APP.getLaunchUrl) APP.getLaunchUrl().then(r => r && r.url && ouvrirLien(r.url)).catch(() => { });
+  }
 
   /* bouton ou geste retour d'Android : ferme ce qui est ouvert (panneau, carnet, écran),
    * et sur l'accueil sans rien d'ouvert, range l'appli comme les autres applis */

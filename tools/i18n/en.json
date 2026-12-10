@@ -4503,5 +4503,7 @@
  "Chocolat": "Chocolate",
  "Terracotta": "Terracotta",
  "pas de jeton": "no token",
- "Notifications indisponibles pour le moment, réessaie plus tard": "Notifications are unavailable right now, try again later"
+ "Notifications indisponibles pour le moment, réessaie plus tard": "Notifications are unavailable right now, try again later",
+ "En mode simple, il répond directement sur ton téléphone. Si tu actives l’assistant IA dans le profil, il peut comparer des destinations et estimer un budget à partir des totaux de tes voyages. L’assistant IA répond à 10 questions par semaine : le compteur est affiché sous ta question.": "In simple mode, it answers directly on your phone. If you turn on the AI assistant in your profile, it can compare destinations and estimate a budget from your trip totals. The AI assistant answers 10 questions a week: the counter is shown under your question.",
+ "10 questions par semaine. Tu peux le désactiver à tout moment": "10 questions a week. You can turn it off at any time"
 }

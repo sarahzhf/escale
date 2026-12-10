@@ -6,7 +6,7 @@
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")/.." && pwd)"        # le dossier supabase d'Eskalys
-SITE="${SITE:-https://eskalys.netlify.app}"     # adresse du site où sont publiés les modèles d'e-mails
+SITE="${SITE:-https://eskalys.com}"     # adresse du site où sont publiés les modèles d'e-mails
 
 # 1. Trouver l'installation Supabase (le dossier docker avec docker-compose.yml)
 DOCKER="${SUPABASE_DOCKER:-}"

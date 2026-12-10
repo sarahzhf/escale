@@ -7,7 +7,7 @@ Ce qui change dans l'appli des stores (fichier js/native.js) :
 - les exports (PDF, Excel, mes données) ouvrent la feuille de partage du téléphone ;
 - les liens vers d'autres sites s'ouvrent par-dessus l'appli ;
 - la connexion Google ou Apple revient dans l'appli (lien com.eskalys.app://login) ;
-- les liens d'invitation et les e-mails pointent vers eskalys.netlify.app.
+- les liens d'invitation et les e-mails pointent vers eskalys.com.
 
 Important : une modification de l'appli publiée sur le site n'arrive dans l'appli des stores qu'avec une nouvelle version envoyée aux stores (npm run sync, puis nouvelle version dans Xcode et Android Studio).
 

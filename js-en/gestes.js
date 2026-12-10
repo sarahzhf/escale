@@ -68,6 +68,6 @@
     setTimeout(() => { if (document.activeElement !== el) return; try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { el.scrollIntoView(); } }, 350); });
   const vv = window.visualViewport; if (!vv) return;
   const root = document.documentElement;
-  const fit = () => { const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)); root.style.setProperty('--kb', (kb > 80 ? kb : 0) + 'px'); document.body.classList.toggle('kb-open', kb > 80); };
+  const fit = () => { if (window.ESK_NATIVE) return; const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)); root.style.setProperty('--kb', (kb > 80 ? kb : 0) + 'px'); document.body.classList.toggle('kb-open', kb > 80); };
   vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); fit();
 })();

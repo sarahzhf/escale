@@ -3387,3 +3387,8 @@ body.kb-open .panel{max-height:calc(100% - var(--kb,0px) - 12px)}
 .doc-bar{display:flex;justify-content:flex-end;padding:calc(env(safe-area-inset-top,0px) + 8px) 14px 8px;border-bottom:1px solid rgba(0,0,0,.08);background:#fff}
 .doc-close{border:0;background:#264D33;color:#fff;font:600 .9rem var(--ui,sans-serif);padding:9px 16px;border-radius:999px}
 .doc-ov iframe{flex:1;border:0;width:100%;padding-bottom:env(safe-area-inset-bottom,0px)}
+/* v2.19.8 : dans l'appli des stores, tout l'écran s'arrête au-dessus du clavier */
+html.native .phone{bottom:var(--kb,0px)!important;height:auto!important;transition:bottom .25s ease}
+html.native .panel{bottom:0}
+html.native body.kb-open .panel{max-height:calc(100% - 16px)}
+body.kb-open nav[aria-label="Navigation"]{display:none}

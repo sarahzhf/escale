@@ -17,6 +17,19 @@
   if (window.ESCALE_CONFIG) window.ESCALE_CONFIG = Object.freeze(Object.assign({}, window.ESCALE_CONFIG, { siteUrl: SITE }));
   window.ESK_SITE = SITE;
   const P = n => (C.Plugins && C.Plugins[n]) || null;
+  // v2.19.8 : clavier. L'appli réserve elle-même la hauteur exacte du clavier (envoyée par iOS / Android),
+  // empêche la page entière de glisser, puis ramène le champ où l'on écrit au milieu de ce qui reste visible.
+  (() => {
+    const K = P('Keyboard'); if (!K) return;
+    const root = document.documentElement;
+    try { K.setResizeMode && K.setResizeMode({ mode: 'none' }); } catch (_) {}
+    try { K.setScroll && K.setScroll({ isDisabled: true }); } catch (_) {}
+    const reveal = () => { const el = document.activeElement; if (!el || el === document.body) return;
+      try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { el.scrollIntoView(); } window.scrollTo(0, 0); };
+    K.addListener('keyboardWillShow', i => { root.style.setProperty('--kb', Math.round(i.keyboardHeight || 0) + 'px'); document.body.classList.add('kb-open'); setTimeout(reveal, 300); });
+    K.addListener('keyboardDidShow', () => { window.scrollTo(0, 0); reveal(); });
+    K.addListener('keyboardWillHide', () => { root.style.setProperty('--kb', '0px'); document.body.classList.remove('kb-open'); window.scrollTo(0, 0); });
+  })();
 
   const toB64 = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = ko; r.readAsDataURL(blob); });
   const safeName = n => String(n || 'eskalys').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120);

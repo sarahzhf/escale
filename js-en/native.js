@@ -67,6 +67,15 @@
     else if (q.get('error_description') && typeof toast === 'function') toast(q.get('error_description'));
   });
 
+  /* bouton ou geste retour d'Android : ferme ce qui est ouvert (panneau, carnet, écran),
+   * et sur l'accueil sans rien d'ouvert, range l'appli comme les autres applis */
+  if (APP && window.ESK_PLATFORM === 'android') APP.addListener('backButton', () => {
+    const pan = document.getElementById('panel');
+    const ouvert = (pan && pan.classList.contains('open')) || (typeof BK !== 'undefined' && BK)
+      || (typeof current !== 'undefined' && current !== 'home') || (typeof NAV !== 'undefined' && NAV.length);
+    if (ouvert && !document.body.classList.contains('gated')) history.back(); else APP.minimizeApp();
+  });
+
   // barre d'état et écran de démarrage
   try { const SB = P('StatusBar'); if (SB) { SB.setOverlaysWebView({ overlay: true }); SB.setStyle({ style: document.documentElement.classList.contains('dark') ? 'DARK' : 'LIGHT' }); } } catch (_) { }
   window.addEventListener('load', () => { try { const S = P('SplashScreen'); if (S) setTimeout(() => S.hide({ fadeOutDuration: 250 }), 350); } catch (_) { } });

@@ -3361,3 +3361,16 @@ html[data-theme="dark"] .tagv{background:rgba(169,196,175,.18);color:#A9C4AF}
 @media (prefers-reduced-motion:reduce){.pc-in{transition:none}.pc.lift,.pc-view.on .pc-big{animation:none}}
 html[data-theme="dark"] .pc-fr{background:#161616;border-color:rgba(255,255,255,.12);color:#ECEBE6}
 html[data-theme="dark"] .pc-fr.on{background:#ECEBE6;color:#161616}
+
+/* v2.19.4 : mode lancement, « bientôt disponible » sans mention de PRO */
+.soon-tag{flex:none;display:inline-block;background:#E5EEE6;color:#264D33;border:1px solid rgba(38,77,51,.25);font-size:.66rem;font-weight:700;letter-spacing:.04em;border-radius:999px;padding:3px 8px;vertical-align:middle;white-space:nowrap}
+.soon-tag.big{font-size:.75rem;padding:4px 10px;margin:6px 0 2px}
+.soon-lk{position:relative}.soon-lk>*{opacity:.5}
+.soon-lk::after{content:attr(data-soon);position:absolute;top:3px;right:3px;background:#264D33;color:#fff;font:700 .5rem/1 var(--ui,sans-serif);letter-spacing:.03em;padding:2px 4px;border-radius:5px;pointer-events:none}
+.sx-soon .pc-grid{opacity:.45;pointer-events:none}.sx-soon .pc-d{cursor:default}
+.soon-msg{display:flex;align-items:flex-start;gap:8px;margin:12px 2px 2px;font-size:.85rem;line-height:1.45;color:#55584f}.soon-msg .soon-tag{margin-top:1px}
+.mdl-more{display:flex!important;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:150px;border-style:dashed!important;background:transparent!important}
+.mdl-more .mdl-plus{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:1.6rem;line-height:1;background:#E5EEE6;color:#264D33;margin-bottom:4px}
+.mdl-more b{font-size:14px}.mdl-more em{font-style:normal;font-size:12px;opacity:.6}
+html[data-theme="dark"] .soon-tag{background:#1f2a22;color:#cfe3d3;border-color:rgba(207,227,211,.25)}
+html[data-theme="dark"] .soon-msg{color:#b9bdb5}html[data-theme="dark"] .mdl-more .mdl-plus{background:#1f2a22;color:#cfe3d3}

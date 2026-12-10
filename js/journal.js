@@ -10,17 +10,24 @@
  */
 'use strict';
 /* un seul modèle pour toutes les couleurs (v2.18) : pages crème lignées, sans pinces dorées. « B » reste compris pour les anciens réglages. */
+/* v2.19.4 : la couleur Eskalys (cuir vert forêt, dorure, sangle cognac, comme l'icône de l'appli) est celle par défaut.
+   Gratuites au lancement : Eskalys, Crème, Rose poudré, Bleu ciel et Vert (la clé reste « sauge » pour les carnets déjà faits). Les autres arrivent bientôt. */
 const BOOKS = {
-  rose: { n: 'Rose poudré', c: '#E9BCC3', d: '#D9A3AC', m: 'A', rib: '#F4D9D6', ink: '#7a4a52' },
-  bordeaux: { n: 'Bordeaux', c: '#6E1F2A', d: '#561520', m: 'A', rib: '#C9A15A', ink: '#f6e9e2' },
-  sauge: { n: 'Sauge', c: '#AFC3AC', d: '#97AD94', m: 'A', rib: '#F3EBDD', ink: '#3f5240' },
-  lilas: { n: 'Lilas', c: '#CDBDE3', d: '#B8A6D3', m: 'A', rib: '#F4D9D6', ink: '#4e3f68' },
-  bleu: { n: 'Bleu ciel', c: '#A9C2DA', d: '#91AECB', m: 'A', rib: '#F3EBDD', ink: '#2f4a66' },
+  eskalys: { n: 'Eskalys', c: '#24392B', d: '#1A2B20', m: 'A', rib: '#B4652F', ink: '#E6D3A3' },
   creme: { n: 'Crème', c: '#EFE4D0', d: '#E2D3B8', m: 'A', rib: '#E9BCC3', ink: '#6b5a3e' },
+  rose: { n: 'Rose poudré', c: '#E9BCC3', d: '#D9A3AC', m: 'A', rib: '#F4D9D6', ink: '#7a4a52' },
+  bleu: { n: 'Bleu ciel', c: '#A9C2DA', d: '#91AECB', m: 'A', rib: '#F3EBDD', ink: '#2f4a66' },
+  sauge: { n: 'Vert', c: '#AFC3AC', d: '#97AD94', m: 'A', rib: '#F3EBDD', ink: '#3f5240' },
   noir: { n: 'Noir', c: '#2C2B2E', d: '#1E1D20', m: 'A', rib: '#C9A15A', ink: '#efe9df' },
+  bordeaux: { n: 'Bordeaux', c: '#6E1F2A', d: '#561520', m: 'A', rib: '#C9A15A', ink: '#f6e9e2' },
+  lilas: { n: 'Lilas', c: '#CDBDE3', d: '#B8A6D3', m: 'A', rib: '#F4D9D6', ink: '#4e3f68' },
+  terracotta: { n: 'Terracotta', c: '#B9694A', d: '#A2573A', m: 'A', rib: '#F3EBDD', ink: '#fbeee6' },
+  marine: { n: 'Bleu marine', c: '#2B3A55', d: '#202C42', m: 'A', rib: '#C9A15A', ink: '#eef0f6' },
+  moutarde: { n: 'Moutarde', c: '#C9A13B', d: '#B08A2C', m: 'A', rib: '#F3EBDD', ink: '#3f3210' },
+  chocolat: { n: 'Chocolat', c: '#5A3A2A', d: '#472D20', m: 'A', rib: '#E9BCC3', ink: '#f4e7dc' },
 };
 const BOOK_KEYS = Object.keys(BOOKS);
-const bookColor = (key, seed) => BOOKS[key] ? key : BOOK_KEYS[Math.abs([...String(seed || '')].reduce((a, ch) => a * 31 + ch.charCodeAt(0) | 0, 7)) % BOOK_KEYS.length];
+const bookColor = key => BOOKS[key] ? key : 'eskalys'; // sans couleur choisie : la couleur Eskalys
 const STK = {
   e: ['✈️', '🌍', '🗺️', '🧳', '📸', '🏝️', '🏔️', '🌅', '🌊', '🌴', '🗼', '🏛️', '⛩️', '🚆', '⛵', '🚲', '🍝', '🍣', '🥐', '🍹', '☕', '🍦', '🌸', '🌻', '☀️', '🌙', '⭐', '✨', '❤️', '💌', '🎒', '🎟️'],
   w: ['#F3C979', '#E8A9B8', '#A9C4AF', '#9EC3E6', '#C9B6E4', '#F2A68B'],

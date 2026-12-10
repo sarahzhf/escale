@@ -339,19 +339,26 @@
     BK.edit = true; BK.sel = null; bkRender(); if (!BK.wide && !BK.zoom) bkZoom('l'); };
   const proLock = () => typeof PRO !== 'undefined' && PRO.lock && !PRO.has();
   const proSale = () => typeof PRO !== 'undefined' && PRO.lock; // pastilles PRO visibles seulement quand le plan PRO est en vente
+  // mode lancement (v2.19.4) : 2 thèmes et 5 mises en page, puis une case « + » pour dire que d'autres arrivent
+  const SOON_TH = ['classique', 'sauge'], SOON_MD = ['moodboard', 'polaroids', 'journal', 'sauge', 'bleu'];
+  const soon = () => typeof proSoon === 'function' && proSoon();
+  const thOk = th => soon() ? SOON_TH.includes(th.k) : !(th.pro && proLock());
+  const mdOk = m => soon() ? SOON_MD.includes(m.k) : !(m.pro && proLock());
+  const moreTile = cls => soon() ? `<button type="button" class="${cls} mdl-more" data-act="mdlMore"><span class="mdl-plus" aria-hidden="true">+</span><b>New templates</b><em>Coming soon</em></button>` : '';
+  ACT.mdlMore = () => toast('New templates are coming soon');
   ACT.bkModeles = () => { const en = curEntry(), t = bookTrip(); if (!t) return;
     openPanel(`<h2>Templates</h2><p class="small">The page arrives decorated. Then tap each slot to add your photo. Photos already on the page fill in by themselves, and your text is kept.</p>
       <h3 class="mdl-h">Whole journal</h3><p class="small">A theme decorates every page, each with its own layout, in the same colours. Pages you add later follow it too.</p>
-      <div class="th-row">${THEMES.map(th => `<button class="th" data-th="${th.k}"><span class="th-pp">${th.mods.slice(0, 3).map(m => `<img src="icons/modeles/${m.k}.webp" alt="" loading="lazy" onerror="this.remove()">`).join('')}</span><b>${esc(th.n)}</b><em>${th.mods.length} mises en page</em>${th.pro && proSale() ? '<span class="pro-tag">PRO</span>' : ''}</button>`).join('')}</div>
+      <div class="th-row">${THEMES.filter(th => !soon() || thOk(th)).map(th => `<button class="th" data-th="${th.k}"><span class="th-pp">${th.mods.slice(0, 3).map(m => `<img src="icons/modeles/${m.k}.webp" alt="" loading="lazy" onerror="this.remove()">`).join('')}</span><b>${esc(th.n)}</b><em>${th.mods.length} mises en page</em>${th.pro && proSale() ? '<span class="pro-tag">PRO</span>' : ''}</button>`).join('')}${moreTile('th')}</div>
       <h3 class="mdl-h">Juste cette page</h3>${en ? '' : `<p class="small">${t.entrees.length ? 'Go to a day page to pick a template just for it.' : 'Add a page to your journal first.'}</p>`}
-      <div class="mdl-grid"${en ? '' : ' hidden'}>${MODELES.map(m => `<button class="mdl" data-mdl="${m.k}"><img src="icons/modeles/${m.k}.webp" alt="" loading="lazy" onerror="this.remove()"><span class="mdl-pal">${m.pal.map(c => `<i style="background:${c}"></i>`).join('')}</span><b>${esc(m.n)}</b>${m.pro && proSale() ? '<span class="pro-tag">PRO</span>' : ''}</button>`).join('')}</div>${CLOSE('Close')}`, p => {
+      <div class="mdl-grid"${en ? '' : ' hidden'}>${MODELES.filter(m => !soon() || mdOk(m)).map(m => `<button class="mdl" data-mdl="${m.k}"><img src="icons/modeles/${m.k}.webp" alt="" loading="lazy" onerror="this.remove()"><span class="mdl-pal">${m.pal.map(c => `<i style="background:${c}"></i>`).join('')}</span><b>${esc(m.n)}</b>${m.pro && proSale() ? '<span class="pro-tag">PRO</span>' : ''}</button>`).join('')}${moreTile('mdl')}</div>${CLOSE('Close')}`, p => {
       p.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { const th = THEMES.find(x => x.k === b.dataset.th); if (!th) return;
-        if (th.pro && proLock()) { ACT.carnetPaywall(); return; } closePanel(); setTimeout(() => applyTheme(th), 300); });
+        if (!thOk(th)) { ACT.carnetPaywall(); return; } closePanel(); setTimeout(() => applyTheme(th), 300); });
       p.querySelectorAll('[data-mdl]').forEach(b => b.onclick = () => { const m = MODELES.find(x => x.k === b.dataset.mdl); if (!m) return;
-        if (m.pro && proLock()) { ACT.carnetPaywall(); return; }
+        if (!mdOk(m)) { ACT.carnetPaywall(); return; }
         if (!en) return;
         // plusieurs pages : juste celle-ci, ou tout le carnet dans ce style
-        const home = THEMES.find(x => x.k !== 'classique' && x.mods.includes(m) && !(x.pro && proLock())), n = t.entrees.length;
+        const home = THEMES.find(x => x.k !== 'classique' && x.mods.includes(m) && thOk(x)), n = t.entrees.length;
         openPanel(`<h2>${esc(m.n)}</h2><p class="small">Where do you want it?</p><div class="flist">
           <button type="button" class="togrow" id="md-one"><div><b>Juste cette page</b><span>Other pages stay the same</span></div></button>
           <button type="button" class="togrow" id="md-all"><div><b>Whole journal${n > 1 ? ` (${n} pages)` : ''}</b><span>${home ? `Each page gets a layout from the theme “ ${esc(home.n)} ”, in the same colours` : 'Every page takes this template'}. The cover and contents page too, and the pages you add later.</span></div></button></div>${CLOSE('Cancel')}`, q => {

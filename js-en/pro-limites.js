@@ -30,7 +30,7 @@ const FREE = {
   paper: ['ligne', 'blanc', 'quadrille', 'kraft'],
   fr: ['polaroid', 'simple', 'cercle', 'aucun', 'blanc', 'arrondi', 'arche'],
   lt: ['label', 'tile'],
-  bk: ['creme', 'sauge', 'bleu', 'noir'],
+  bk: ['eskalys', 'creme', 'rose', 'bleu', 'sauge'], // v2.19.4 : Eskalys, Crème, Rose poudré, Bleu ciel et Vert
   emoji: 24, doodle: 8, deco: 4
 };
 function proItem(b) { // le bouton correspond-il à un élément réservé à PRO ?
@@ -45,13 +45,15 @@ function proItem(b) { // le bouton correspond-il à un élément réservé à PR
   if (d.add === 'd' && d.v) { if (typeof DOODLES !== 'undefined' && DOODLES[d.v]) return Object.keys(DOODLES).indexOf(d.v) >= FREE.doodle; if (typeof DECOS !== 'undefined' && DECOS[d.v]) return Object.keys(DECOS).indexOf(d.v) >= FREE.deco; }
   return false; }
 const PRO_SEL = '[data-font],[data-paper],[data-fr],[data-lt],[data-act="bkSetColor"],[data-add]';
-// un toucher sur un élément PRO ouvre l'écran PRO au lieu de l'appliquer
-document.addEventListener('click', e => { if (!PRO.lock || PRO.has()) return; const b = e.target.closest && e.target.closest(PRO_SEL); if (!b || !proItem(b)) return;
+// un toucher sur un élément PRO ouvre l'écran PRO (ou « bientôt » en mode lancement) au lieu de l'appliquer
+document.addEventListener('click', e => { if (!proLocked()) return; const b = e.target.closest && e.target.closest(PRO_SEL); if (!b || !proItem(b)) return;
   e.preventDefault(); e.stopImmediatePropagation(); ACT.carnetPaywall(); }, true);
-// petit cadenas sur les éléments PRO, posé dès qu'un sélecteur apparaît
-let proMarkT = null; const proMark = () => { proMarkT = null; if (!PRO.lock || PRO.has()) return; document.querySelectorAll(PRO_SEL).forEach(b => { if (!b.classList.contains('pro-lk') && proItem(b)) b.classList.add('pro-lk'); }); };
-new MutationObserver(() => { if (!proMarkT && PRO.lock) proMarkT = setTimeout(proMark, 60); }).observe(document.body, { childList: true, subtree: true });
-ACT.carnetPaywall = () => { try { closePanel(); } catch (_) { } setTimeout(() => openPanel(`<div class="exp-pay"><span class="pro-tag big">PRO</span><h2>The whole journal collection</h2>
+// petit cadenas sur les éléments PRO (« Bientôt » en mode lancement), posé dès qu'un sélecteur apparaît
+const SOON_W = 'Soon';
+let proMarkT = null; const proMark = () => { proMarkT = null; if (!proLocked()) return; const soon = proSoon(), cls = soon ? 'soon-lk' : 'pro-lk';
+  document.querySelectorAll(PRO_SEL).forEach(b => { if (!b.classList.contains(cls) && proItem(b)) { b.classList.add(cls); if (soon) b.dataset.soon = SOON_W; } }); };
+new MutationObserver(() => { if (!proMarkT && proLocked()) proMarkT = setTimeout(proMark, 60); }).observe(document.body, { childList: true, subtree: true });
+ACT.carnetPaywall = () => { try { closePanel(); } catch (_) { } if (proSoon()) { setTimeout(() => soonPanel('Coming soon to your journal', 'New leather colours, fonts, papers, frames and stickers are coming soon. In the meantime, you already have everything you need for a beautiful journal.'), 320); return; } setTimeout(() => openPanel(`<div class="exp-pay"><span class="pro-tag big">PRO</span><h2>The whole journal collection</h2>
   <p class="small">On the free plan, you already have plenty to make a beautiful journal. With Eskalys PRO, unlock the whole collection:</p>
   <ul class="exp-list"><li><b>Fonts</b> : Romantic, Calligraphy, Old money, Magazine.</li><li><b>Documents</b> : dotted, watercolour, pastel colours, midnight blue and all the others.</li><li><b>Photo frames</b> : medallion, arch, scalloped, lace, stamp, film…</li><li><b>Leather colours</b> : powder pink, burgundy, lilac.</li><li><b>Stickers</b> : all the stickers, drawings and decorations.</li></ul>
   <button class="btn full" disabled>Go PRO (coming soon)</button>${CLOSE()}</div>`, () => { }, { nofocus: true }), 320); };

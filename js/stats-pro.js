@@ -12,10 +12,19 @@ const proOn = () => typeof proLocked !== 'function' || !proLocked();
 const proBadge = () => typeof PRO !== 'undefined' && PRO.lock ? '<span class="pro-tag sm">PRO</span>' : ''; // cachée tant que le plan PRO n'est pas en vente
 
 function statsProHTML(t, rows, total) {
+  if (typeof proSoon === 'function' && proSoon()) return STX.scope === 'all' ? '' : soonDashHTML(t);
   if (STX.scope === 'all') return proSection(proCompareHTML(rows, total));
   const f = info(t), days = Array.from({ length: f.jours }, (_, i) => i + 1), pd = perDay(t, days), el = elapsedOf(t);
   const parts = [proCalendarHTML(t, f, pd, el), proHabitsHTML(t, rows, total, pd, el), proFxHTML(t), proGroupHTML(t), proMerchantsHTML(rows)].filter(Boolean);
   return proSection(parts.join(''));
+}
+/** Mode lancement : un calendrier vide à la place du tableau de bord, avec un mot pour dire qu'il arrive. */
+function soonDashHTML(t) {
+  const f = info(t), n = Math.max(7, Math.min(f.jours || 0, 35)), first = (D(t.du).getDay() + 6) % 7;
+  const cells = Array.from({ length: first }, () => '<i class="pc-e"></i>').join('') + Array.from({ length: n }, (_, i) => { const d = D(t.du); d.setDate(d.getDate() + i); return `<span class="pc-d l0"><span>${d.getDate()}</span></span>`; }).join('');
+  return `<div class="sec sx-sec"><h2>Tableau de bord</h2></div><section class="sx-card sx-soon"><h3>Calendrier de tes dépenses</h3>
+    <div class="pc-wk">${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map(x => `<span>${x}</span>`).join('')}</div><div class="pc-grid" aria-hidden="true">${cells}</div>
+    <p class="soon-msg">${soonTag()}<span>Bientôt, tu pourras visualiser ton calendrier de dépenses : chaque jour coloré selon ce qu’il a coûté.</span></p></section>`;
 }
 /** La prévision avec son simulateur reste gratuite pour tous (choix de Sarah, 20 nov. 2026). */
 function forecastFreeHTML(t) { if (STX.scope === 'all' || STX.p || t.open) return ''; const f = info(t), days = Array.from({ length: f.jours }, (_, i) => i + 1); return proForecastHTML(t, f, perDay(t, days), elapsedOf(t)); }
@@ -121,7 +130,7 @@ function proCompareHTML(rows, total) {
 }
 
 /* verrou : écran PRO pour les statistiques */
-ACT.statsPaywall = () => openPanel(`<div class="exp-pay"><span class="pro-tag big">PRO</span><h2>Ton tableau de bord complet</h2>
+ACT.statsPaywall = () => typeof proSoon === 'function' && proSoon() ? soonPanel('Compare tous tes voyages', 'Bientôt, tu pourras comparer tous tes voyages : dépenses par année, par jour et par catégorie.') : openPanel(`<div class="exp-pay"><span class="pro-tag big">PRO</span><h2>Ton tableau de bord complet</h2>
   <p class="small">Comprends vraiment où part ton argent, et garde le contrôle pendant le voyage.</p>
   <ul class="exp-list"><li><b>Calendrier</b> : chaque jour coloré selon ce qu’il a coûté, et son détail en un geste.</li><li><b>Habitudes</b> : taille de tes achats, semaine ou week-end, panier moyen.</li><li><b>Change, entre amis, commerçants</b>, et la comparaison de tous tes voyages année par année.</li></ul>
   <button class="btn full" disabled>Passer à PRO (bientôt disponible)</button>${CLOSE()}</div>`, () => { }, { nofocus: true });

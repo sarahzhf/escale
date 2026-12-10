@@ -144,7 +144,7 @@ function statsHTML(t) {
   if (STX.p && !popts.some(o => o[0] === STX.p)) STX.p = '';
   const nTrips = S.trips.filter(x => x.depenses.length).length;
   const head = `${!all && t.depenses.length && typeof exportRowHTML === 'function' ? exportRowHTML(t) : ''}<div class="sec st-head"><h2>Statistics</h2></div>
-    <div class="sx-filters"><div class="seg" role="group" aria-label="Trips included"><button class="${all ? '' : 'on'}" data-act="sxScope" data-v="trip" aria-pressed="${!all}">This trip</button><button class="${all ? 'on' : ''}" data-act="sxScope" data-v="all" aria-pressed="${all}">All trips${nTrips > 1 ? ` (${nTrips})` : ''}</button></div>${popts.length ? ddHTML('st-p', 'The whole trip', popts, STX.p) : ''}</div>`;
+    <div class="sx-filters"><div class="seg" role="group" aria-label="Trips included"><button class="${all ? '' : 'on'}" data-act="sxScope" data-v="trip" aria-pressed="${!all}">This trip</button><button class="${all ? 'on' : ''}" data-act="sxScope" data-v="all" aria-pressed="${all}">All trips${nTrips > 1 ? ` (${nTrips})` : ''}${typeof proSoon === 'function' && proSoon() ? ' ' + soonTag() : ''}</button></div>${popts.length ? ddHTML('st-p', 'The whole trip', popts, STX.p) : ''}</div>`;
   const rows = stRows(t), total = rows.reduce((a, r) => a + r.v, 0);
   // chiffres clés
   const daysN = all ? S.trips.reduce((a, x) => a + (x.depenses.length ? elapsedOf(x) : 0), 0) : stDays(t).filter(j => !f.futur && j <= elapsedOf(t)).length;

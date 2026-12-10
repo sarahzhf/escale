@@ -257,9 +257,15 @@ async function expDeliver({ blob, name }) {
 /* ---------- plan PRO : verrou prêt, désactivé tant que le paiement n'existe pas ----------
    Pour l'activer : PRO.lock = true. L'accès PRO sera lu dans les réglages du compte (pro_until), rempli par le paiement. */
 const PRO = { lock: false, has: () => { try { return !!(SETTINGS && SETTINGS.pro_until && new Date(SETTINGS.pro_until) > new Date()); } catch (_) { return false; } } };
-const proLocked = () => PRO.lock && !PRO.has();
+/* Mode lancement (décision de Sarah du 10 déc. 2026) : tant que PRO.lock est éteint, les fonctions PRO sont « bientôt disponibles »
+   pour tout le monde (même avec un mois de PRO offert), sans jamais afficher le mot PRO. Une partie du carnet reste gratuite. */
+const proSoon = () => !PRO.lock;
+const proLocked = () => proSoon() || !PRO.has();
+const soonTag = (big) => `<span class="soon-tag${big ? ' big' : ''}">Soon</span>`;
+/** Écran « bientôt disponible », sans mention de PRO. */
+function soonPanel(title, text, extra) { openPanel(`<div class="exp-pay">${extra || ''}${soonTag(true)}<h2>${title}</h2><p class="small">${text}</p>${CLOSE('Close')}</div>`, () => { }, { nofocus: true }); }
 const EXP_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9 15l3 3 3-3"/></svg>';
-function exportRowHTML(t) { return `<button class="exp-row" data-act="exportOpen" data-trip="${t.id}"><span class="exp-ic">${EXP_IC}</span><span class="exp-tx"><b>Export to PDF or Excel</b><small>Your expense report, to keep or to send</small></span>${proLocked() ? '<span class="pro-tag">PRO</span>' : '<i class="exp-go">›</i>'}</button>`; }
+function exportRowHTML(t) { return `<button class="exp-row" data-act="exportOpen" data-trip="${t.id}"><span class="exp-ic">${EXP_IC}</span><span class="exp-tx"><b>Export to PDF or Excel</b><small>Your expense report, to keep or to send</small></span>${proSoon() ? soonTag() : proLocked() ? '<span class="pro-tag">PRO</span>' : '<i class="exp-go">›</i>'}</button>`; }
 const expThumbs = () => `<div class="exp-thumbs" aria-hidden="true"><figure class="a"><img src="icons/pro/export-pdf.webp" alt=""><figcaption>PDF</figcaption></figure><figure class="b"><img src="icons/pro/export-excel.webp" alt=""><figcaption>Excel</figcaption></figure></div>`;
 function exportPaywall(t) {
   openPanel(`<div class="exp-pay">${expThumbs()}<span class="pro-tag big">PRO</span><h2>Export your expenses</h2>
@@ -267,6 +273,7 @@ function exportPaywall(t) {
    <ul class="exp-list"><li><b>PDF</b> : key figures, breakdown by category, day-by-day expenses, accounts between friends and full details.</li><li><b>Excel</b> : dashboard with charts, tables you can filter by category, subcategory and day, totals that recalculate.</li></ul>
    <button class="btn full" disabled>Go PRO (coming soon)</button>${CLOSE()}</div>`, () => { }, { nofocus: true }); }
 ACT.exportOpen = d => { const t = trip(d.trip); if (!t) return; if (!t.depenses.length) { toast('No expenses to export for this trip'); return; }
+  if (proSoon()) return soonPanel('Export your expenses', 'Soon you\'ll be able to export your trip expenses to PDF or Excel: a clear statement, ready to keep, send or share with friends.', expThumbs());
   if (proLocked()) return exportPaywall(t);
   openPanel(`${expThumbs()}<h2>Export expenses</h2><p class="small">${esc(t.ville || C(t).n)} : ${t.depenses.length} expense${t.depenses.length !== 1 ? 's' : ''}. The file is created on your phone, nothing is sent.</p>
    <button class="exp-opt" data-x="pdf"><b>PDF</b><span>A clear, well laid out report: key figures, breakdown by category, expenses per day and full details. Ideal to keep or to send.</span></button>

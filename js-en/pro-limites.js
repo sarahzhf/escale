@@ -1,18 +1,21 @@
-/* Eskalys : limites de la version gratuite, actives seulement quand le verrou PRO est allumé (PRO.lock dans export.js).
+/* Eskalys : limites de la version gratuite (PRO.lock dans export.js).
+   0. Lancement sans PRO (verrou éteint, décision de Sarah du 10 déc. 2026) : assistant limité à 10 questions par semaine pour tout le monde,
+      sans aucune mention de PRO. La vraie limite est vérifiée par le serveur (fonction assistant, ASSISTANT_WEEKLY_LIMIT).
    1. Assistant IA : 5 questions par semaine en gratuit, 20 par jour avec PRO (usage raisonnable). Le compteur est affiché sous la question.
       Ce compteur est tenu sur le téléphone ; le jour du paiement, la fonction « assistant » de Supabase devra aussi le vérifier côté serveur.
    2. Carnet : une sélection gratuite de typographies, papiers, cadres, lettres, couleurs de cuir et stickers ; le reste porte un petit cadenas PRO. */
 'use strict';
-const AIQ = { free: 5, freeDays: 7, pro: 20 };
+const AIQ = { free: 5, freeDays: 7, pro: 20, launch: 10 }; // launch : limite de la semaine tant que le plan PRO n'est pas en vente
 const aiqKey = () => 'escale:aiq:' + (ME ? ME.id : 'x');
 const aiqList = () => { try { return JSON.parse(localStorage.getItem(aiqKey()) || '[]').filter(x => typeof x === 'number'); } catch (_) { return []; } };
-function aiQuota() { if (!PRO.lock) return null; const now = Date.now(), L = aiqList(), pro = PRO.has();
-  const win = pro ? 864e5 : AIQ.freeDays * 864e5, used = L.filter(x => now - x < win), max = pro ? AIQ.pro : AIQ.free;
-  const next = used.length ? Math.min(...used) + win : now; return { pro, max, used: used.length, left: Math.max(0, max - used.length), next }; }
-function aiCount() { if (!PRO.lock) return; const now = Date.now(), L = aiqList().filter(x => now - x < AIQ.freeDays * 864e5); L.push(now); try { localStorage.setItem(aiqKey(), JSON.stringify(L.slice(-60))); } catch (_) { } aiQuotaShow(); }
+function aiQuota() { const now = Date.now(), L = aiqList(), launch = !PRO.lock, pro = !launch && PRO.has();
+  const win = pro ? 864e5 : AIQ.freeDays * 864e5, used = L.filter(x => now - x < win), max = launch ? AIQ.launch : pro ? AIQ.pro : AIQ.free;
+  const next = used.length ? Math.min(...used) + win : now; return { pro, launch, max, used: used.length, left: Math.max(0, max - used.length), next }; }
+function aiCount() { const now = Date.now(), L = aiqList().filter(x => now - x < AIQ.freeDays * 864e5); L.push(now); try { localStorage.setItem(aiqKey(), JSON.stringify(L.slice(-60))); } catch (_) { } aiQuotaShow(); }
 function aiQuotaShow() { const el = $('aiQuota'); if (!el) return; const q = aiQuota(); if (!q || !(SETTINGS && SETTINGS.ai_enabled)) { el.hidden = true; return; } el.hidden = false;
   const when = new Date(q.next).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  el.innerHTML = q.pro ? `${q.left} question${q.left !== 1 ? 's' : ''} of ${q.max} today with PRO`
+  el.innerHTML = q.launch ? (q.left ? `You have <b>${q.left} question${q.left !== 1 ? 's' : ''}</b> of ${q.max} this week.` : `You’ve used your ${q.max} questions for the week, they come back ${when}.`)
+    : q.pro ? `${q.left} question${q.left !== 1 ? 's' : ''} of ${q.max} today with PRO`
     : q.left ? `You have <b>${q.left} question${q.left !== 1 ? 's' : ''}</b> of ${q.max} this week. <button class="link" data-act="aiPaywall">20 a day with PRO</button>`
       : `You’ve used your ${q.max} questions for the week, they come back ${when}. <button class="link" data-act="aiPaywall">Go PRO</button>`; }
 /** Renvoie false si la question ne doit pas partir vers l'IA (quota atteint). */

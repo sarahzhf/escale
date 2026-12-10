@@ -10,6 +10,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 
 const MODEL = Deno.env.get('ASSISTANT_MODEL') ?? 'claude-haiku-5-5';
 const DAILY_LIMIT = Number(Deno.env.get('ASSISTANT_DAILY_LIMIT') ?? '30');
+// limite sur 7 jours glissants, par compte (10 questions, décision du 10 déc. 2026, tant que le plan PRO n'est pas en vente)
+const WEEKLY_LIMIT = Number(Deno.env.get('ASSISTANT_WEEKLY_LIMIT') ?? '10');
 // sans ALLOWED_ORIGINS, aucun site n'est autorisé (jamais « tout le monde » par défaut)
 const ALLOWED = (Deno.env.get('ALLOWED_ORIGINS') ?? '').split(',').map(s => s.trim()).filter(Boolean);
 
@@ -53,16 +55,21 @@ Deno.serve(async req => {
   if (!set?.ai_enabled) return json({ error: "Active l'assistant IA dans les réglages pour l'utiliser." }, 403, h);
   const en = body.lang === 'en' || (body.lang == null && set?.lang === 'en');
 
-  // limite quotidienne
+  // limites : 7 jours glissants (public.ai_take_week, réservation en une seule opération), et toujours la limite du jour
   const today = new Date().toISOString().slice(0, 10);
-  // la place est réservée en une seule opération (public.ai_take) : des questions envoyées en même temps ne passent pas la limite
-  const { data: taken, error: te } = await admin.rpc('ai_take', { p_user: user.id });
-  let n = typeof taken === 'number' ? taken : NaN;
-  if (te) { // fonction pas encore installée : ancien comptage
-    const { data: use } = await admin.from('ai_usage').select('count').eq('user_id', user.id).eq('day', today).maybeSingle();
-    n = (use?.count ?? 0) + 1;
+  let n = NaN, week = NaN, legacy = false; // legacy : ni ai_take_week ni ai_take, le compteur est écrit après la réponse
+  const { data: tw, error: twe } = await admin.rpc('ai_take_week', { p_user: user.id });
+  if (!twe && tw && typeof tw === 'object') { const r = Array.isArray(tw) ? tw[0] : tw; n = Number(r?.day_count); week = Number(r?.week_count); }
+  if (!Number.isFinite(n)) { // fonction de la semaine pas encore installée : ancien comptage
+    const { data: taken, error: te } = await admin.rpc('ai_take', { p_user: user.id });
+    n = typeof taken === 'number' ? taken : NaN;
+    if (te) { legacy = true; const { data: use } = await admin.from('ai_usage').select('count').eq('user_id', user.id).eq('day', today).maybeSingle(); n = (use?.count ?? 0) + 1; }
+    const since = new Date(Date.now() - 6 * 864e5).toISOString().slice(0, 10);
+    const { data: rows } = await admin.from('ai_usage').select('count').eq('user_id', user.id).gte('day', since);
+    week = (rows ?? []).reduce((a, x) => a + Number(x.count || 0), 0);
   }
-  if (n > DAILY_LIMIT) return json({ error: `Tu as posé ${DAILY_LIMIT} questions aujourd'hui, reviens demain.` }, 429, h);
+  if (week > WEEKLY_LIMIT) return json({ error: en ? `You've used your ${WEEKLY_LIMIT} questions this week. They come back over the next few days.` : `Tu as utilisé tes ${WEEKLY_LIMIT} questions de la semaine. Elles reviennent au fil des prochains jours.` }, 429, h);
+  if (n > DAILY_LIMIT) return json({ error: en ? `You've asked ${DAILY_LIMIT} questions today, come back tomorrow.` : `Tu as posé ${DAILY_LIMIT} questions aujourd'hui, reviens demain.` }, 429, h);
 
   // résumé chiffré, lu avec les droits de la personne connectée
   const { data: wishes } = await userDb.from('wishes').select('country_code,note');
@@ -159,6 +166,6 @@ Ses envies de voyage (pays qu'il aimerait découvrir) : ${JSON.stringify(envies)
   if (answer === '') answer = await callAI([...history, { role: 'user', content: question }]);
   if (!answer) return json({ error: 'Assistant momentanément indisponible' }, 502, h);
 
-  if (te) await admin.from('ai_usage').upsert({ user_id: user.id, day: today, count: n });
+  if (legacy) await admin.from('ai_usage').upsert({ user_id: user.id, day: today, count: n });
   return json({ answer }, 200, h);
 });

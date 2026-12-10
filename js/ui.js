@@ -577,7 +577,7 @@ async function ask(q) {
   if (asking) return; $('askIn').value = '';
   bubble('me', q); const out = bubble('ai', ''); out.innerHTML = '<span class="thinking">Je feuillette tes carnets…</span>';
   if (!(SETTINGS && SETTINGS.ai_enabled)) { setTimeout(() => { out.textContent = local(q); $('s-ia').scrollTop = 1e6; }, 400); return; }
-  if (typeof aiAllowed === 'function' && !aiAllowed()) { out.innerHTML = `${esc(local(q))}<span class="ai-lim">Réponse simple : tes questions de la semaine à l’assistant sont utilisées. <button class="link" data-act="aiPaywall">Passer à PRO</button></span>`; aiQuotaShow(); $('s-ia').scrollTop = 1e6; return; }
+  if (typeof aiAllowed === 'function' && !aiAllowed()) { out.innerHTML = `${esc(local(q))}<span class="ai-lim">Réponse simple : tes questions de la semaine à l’assistant sont utilisées.${PRO.lock ? ' <button class="link" data-act="aiPaywall">Passer à PRO</button>' : ''}</span>`; aiQuotaShow(); $('s-ia').scrollTop = 1e6; return; }
   asking = true;
   try {
     const { data, error } = await sb.functions.invoke('assistant', { body: { question: q, history: turns.slice(-12), lang: typeof LANG !== 'undefined' ? LANG : 'fr' } });

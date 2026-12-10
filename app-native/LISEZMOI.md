@@ -93,6 +93,18 @@ Le premier met à jour les fonctions push et missions, autorise les pages de l'a
 5. Le fichier .aab obtenu s'envoie dans la Play Console.
 
 
+## Étape 6 bis. Les liens qui ouvrent l'appli (eskalys.com/app)
+
+Les invitations et les e-mails (confirmation du compte, mot de passe oublié) passent par eskalys.com/app. Avec l'appli installée, le téléphone ouvre directement l'appli ; sinon, la page eskalys.com/app propose de la télécharger.
+
+1. Apple : dans Identifiers, sur com.eskalys.app, cocher aussi Associated Domains. Dans Xcode, Signing & Capabilities, vérifier que Associated Domains affiche applinks:eskalys.com.
+2. Site vitrine, fichier public/.well-known/apple-app-site-association : remplacer TEAM_ID par ton Team ID Apple (10 caractères, en haut à droite de developer.apple.com).
+3. Site vitrine, fichier public/.well-known/assetlinks.json : remplacer EMPREINTE_SHA256_DE_LA_CLE_GOOGLE_PLAY par l'empreinte SHA-256 affichée dans la Play Console (Configuration, Intégrité de l'application, Signature de l'application). Pour les essais avec Android Studio, ajouter aussi l'empreinte de ta clé de signature.
+4. Site vitrine, fichiers public/js/app-ouvrir.js, public/js/app-redirect.js et src/config.js : mettre les liens des deux stores.
+5. Reconstruire et mettre en ligne le site vitrine.
+6. Le jour de la sortie, sur le serveur : bash supabase/serveur-stores/2-liens-vers-appli.sh (modèles d'e-mails sur eskalys.com avec des liens vers l'appli, adresse du site, fichier iPhone servi en JSON). Pas avant : sans appli publiée, les liens mèneraient à la page « Télécharger ».
+
+
 ## Étape 7. Les fiches des stores
 
 À préparer pour les deux :

@@ -207,7 +207,7 @@ async function ppFriend(uid) { let r = null; try { r = await rpc('friend_passpor
 /* ---------- sur le profil, à côté du prénom ---------- */
 { const p0 = profileHTML; profileHTML = async id => { let h = await p0(id); const me = !id || (ME && id === ME.id);
   let show = me; if (!me) { try { show = !!(await rpc('friend_passport', { p_user: id })); } catch (_) { show = false; } }
-  if (show) { const chip = `<button class="pp-chip" data-act="passport" data-u="${me ? '' : id}"><span class="pp-mini" style="background:${ppCol(me ? ppPrefs().cover : null)[0]}"></span>${me ? 'My passport' : 'Passport'}${me ? `<i>${ppPrefs().vis === 'friends' ? SV.users : SV.lock}</i>` : ''}</button>`;
+  if (show) { const chip = `<button class="pp-chip" data-act="passport" data-u="${me ? '' : id}"><span class="pp-mini" style="background:${ppCol(me ? ppPrefs().cover : null)[0]}"></span>${me ? 'My passport' : 'Passport'}${me && ppPrefs().vis === 'friends' ? `<i>${SV.users}</i>` : ''}</button>`;
     h = h.replace(/(<h1 class="pname">[\s\S]*?<\/h1>)/, `<div class="pname-row">$1${chip}</div>`); }
   return h; }; }
 

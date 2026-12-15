@@ -116,8 +116,20 @@
       <span class="dos-front"><svg viewBox="0 0 300 170" preserveAspectRatio="none" aria-hidden="true"><path d="M6 12Q6 4 14 4H104Q110 4 112 10L114 16Q116 22 123 22H177Q184 22 186 16L188 10Q190 4 196 4H286Q294 4 294 12V162Q294 168 288 168H12Q6 168 6 162Z"/></svg>
         <span class="dos-note">${CLIP}<b>Kept</b><em>${n} carte${n !== 1 ? 's' : ''}</em></span></span>
     </button><div class="pc-dos-liste"><div>${K.map(miniHTML).join('')}</div></div></div>`; };
+  // la version 3D du dossier (js/dossier3d.js) remplace le dessin CSS dès qu'elle est prête
+  async function dos3d(dz, K, flash) {
+    const imgs = [...dz.querySelectorAll('.dos-cartes img')];
+    for (let k = 0; k < 15 && imgs.some(i => i.dataset.wait); k++) await new Promise(r => setTimeout(r, 100)); // photos signées en route
+    const cards = await Promise.all(K.slice(0, 3).map((c, i) => new Promise(ok => { const src = imgs[i] && !imgs[i].dataset.wait ? imgs[i].src : '';
+      if (!src || src.startsWith('data:')) return ok({ img: null, place: c.place }); const im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = () => ok({ img: im, place: c.place }); im.onerror = () => ok({ img: null, place: c.place }); im.src = src; })));
+    if (!dz.isConnected) return;
+    const api = await window.Dossier3D.mount(dz.querySelector('.pc-dos-f'), cards, K.length);
+    if (!api || !dz.isConnected) { if (api) api.dispose(); if (flash) { dz.classList.add('recoit'); setTimeout(() => dz.classList.remove('recoit'), 1300); } return; }
+    dz.classList.add('d3'); dz._d3 = api; if (dz.classList.contains('open')) api.set(true); if (flash) api.recoit();
+  }
   ACT.carteDos = d => { const z = document.querySelector('#pcList .pc-dos'); if (!z) return; const o = z.classList.toggle('open');
-    const b = z.querySelector('.pc-dos-f'); if (b) b.setAttribute('aria-expanded', o ? 'true' : 'false'); };
+    const b = z.querySelector('.pc-dos-f'); if (b) b.setAttribute('aria-expanded', o ? 'true' : 'false'); if (z._d3) z._d3.set(o); };
   ACT.cartes = async d => { BOX.tab = d && d.tab === 'out' ? 'out' : 'in';
     openPanel(`<div class="pc-boxh"><h2>Postcards</h2><button class="btn2" data-act="carteNew">${SV.plus}Write</button></div>
       <div class="seg wide" id="pcTabs"><button type="button" data-t="in" class="${BOX.tab === 'in' ? 'on' : ''}">Received</button><button type="button" data-t="out" class="${BOX.tab === 'out' ? 'on' : ''}">Sent</button></div>
@@ -125,7 +137,8 @@
       const fill = async () => { const box = p.querySelector('#pcList'); try { const L = await loadBox();
           const kept = BOX.tab === 'in' ? L.filter(c => c.kept) : [], vis = BOX.tab === 'in' ? L.filter(c => !c.kept) : L;
           box.innerHTML = (kept.length ? dosHTML(kept) : '') + (vis.length ? vis.map(miniHTML).join('') : `<div class="pc-empty">${MAIL}<b>${BOX.tab === 'in' ? (kept.length ? 'Your mailbox is empty' : 'No postcards yet') : 'No postcards sent'}</b><span>${BOX.tab === 'in' ? (kept.length ? 'Your kept cards are waiting in the folder.' : 'When a friend sends you a travel postcard, it will land here.') : 'During your trip, send a card with your best photo.'}</span></div>`);
-          if (BOX.flash) { const dz = box.querySelector('.pc-dos'); if (dz) { dz.classList.add('recoit'); setTimeout(() => dz.classList.remove('recoit'), 1300); } BOX.flash = 0; }
+          const dz = box.querySelector('.pc-dos'), flash = BOX.flash; BOX.flash = 0;
+          if (dz) { if (window.Dossier3D) dos3d(dz, kept, flash); else if (flash) { dz.classList.add('recoit'); setTimeout(() => dz.classList.remove('recoit'), 1300); } }
         } catch (_) { box.innerHTML = `<p class="small">${navigator.onLine ? 'The mailbox isn\'t answering, try again in a moment.' : 'No connection to open your mailbox.'}</p>`; } };
       p.querySelectorAll('#pcTabs button').forEach(b => b.onclick = () => { BOX.tab = b.dataset.t; p.querySelectorAll('#pcTabs button').forEach(x => x.classList.toggle('on', x === b)); fill(); });
       fill(); }, { nofocus: true }); };

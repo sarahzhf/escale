@@ -3395,7 +3395,7 @@ body.kb-open nav[aria-label="Navigation"]{display:none}
 
 /* v2.19.10 : le dossier des cartes postales rangées, en haut des Reçues */
 .pc-dos{grid-column:1 / -1;margin:4px 0 6px}
-.pc-dos-f{position:relative;display:block;width:min(100%,300px);aspect-ratio:300/200;margin:0 auto;padding:0;border:0;background:none;cursor:pointer;perspective:700px;-webkit-tap-highlight-color:transparent}
+.pc-dos-f{position:relative;display:block;width:100%;aspect-ratio:100/70;margin:0;padding:0;border:0;background:none;cursor:pointer;perspective:700px;-webkit-tap-highlight-color:transparent}
 .pc-dos-f>span{position:absolute;display:block}
 .pc-dos .dos-front svg{width:100%;height:100%}
 .dos-back{left:3%;right:3%;top:7%;bottom:0;background:#EAD4CB;border-radius:10px;box-shadow:0 10px 22px -12px rgba(60,40,20,.35)}
@@ -3429,3 +3429,10 @@ body.kb-open nav[aria-label="Navigation"]{display:none}
 .pc-dos.recoit .dos-cartes i:first-child{animation:dosGlisse .8s ease-out}
 @keyframes dosGlisse{0%{top:-45%;opacity:0}60%{opacity:1}100%{top:6%}}
 @media (prefers-reduced-motion:reduce){.pc-dos *{transition:none!important;animation:none!important}}
+
+/* dossier en 3D : le dessin CSS s'efface, la toile prend toute la largeur de la liste */
+.pc-dos.d3 .pc-dos-f>span{display:none}
+.pc-dos .dos-3d{position:absolute;left:0;bottom:0;display:block;pointer-events:none}
+/* fermé, on ne montre que le bas de la scène ; ouvert, le cadre grandit pour laisser sortir les cartes */
+.pc-dos.d3 .pc-dos-f{aspect-ratio:auto;height:calc(var(--w,300px) * .66);overflow:hidden;transition:height .6s cubic-bezier(.3,.75,.25,1)}
+.pc-dos.d3.open .pc-dos-f{height:calc(var(--w,300px) * .86)}

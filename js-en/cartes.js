@@ -96,19 +96,26 @@
   };
 
   /* ---------- la boîte aux lettres ---------- */
-  const SEL = 'id,from_id,to_id,photo,message,place,country_code,style,created_at,read_at,sender:profiles!postcards_from_id_fkey(id,display_name,avatar_path),receiver:profiles!postcards_to_id_fkey(id,display_name,avatar_path)';
-  const norm_ = r => ({ id: r.id, photo: r.photo, message: r.message, place: r.place, cc: r.country_code, style: r.style, at: r.created_at, read: !!r.read_at, mine: r.from_id === ME.id,
+  const SEL = 'id,from_id,to_id,photo,message,place,country_code,style,created_at,read_at,archived_at,sender:profiles!postcards_from_id_fkey(id,display_name,avatar_path),receiver:profiles!postcards_to_id_fkey(id,display_name,avatar_path)';
+  const norm_ = r => ({ id: r.id, photo: r.photo, message: r.message, place: r.place, cc: r.country_code, style: r.style, at: r.created_at, read: !!r.read_at, kept: !!r.archived_at, mine: r.from_id === ME.id,
     from: first(r.sender && r.sender.display_name), to: first(r.receiver && r.receiver.display_name), fromU: r.sender, toU: r.receiver, from_id: r.from_id });
   let BOX = { tab: 'in', L: [] };
-  async function loadBox() { const col = BOX.tab === 'in' ? 'to_id' : 'from_id';
-    const { data, error } = await sb.from('postcards').select(SEL).eq(col, ME.id).order('created_at', { ascending: false }).limit(60); if (error) throw error; BOX.L = (data || []).map(norm_); return BOX.L; }
+  // Reçues (dans la boîte), Rangées (mises de côté par le destinataire), Envoyées
+  async function loadBox() { const col = BOX.tab === 'out' ? 'from_id' : 'to_id';
+    let q = sb.from('postcards').select(SEL).eq(col, ME.id);
+    if (BOX.tab === 'in') q = q.is('archived_at', null); else if (BOX.tab === 'kept') q = q.not('archived_at', 'is', null);
+    let { data, error } = await q.order('created_at', { ascending: false }).limit(60);
+    if (error && /archived_at/.test(error.message || '')) { // serveur pas encore à jour : l'ancienne boîte, sans dossier « Rangées »
+      if (BOX.tab === 'kept') { BOX.L = []; return BOX.L; }
+      ({ data, error } = await sb.from('postcards').select(SEL.replace('archived_at,', '')).eq(col, ME.id).order('created_at', { ascending: false }).limit(60)); }
+    if (error) throw error; BOX.L = (data || []).map(norm_); return BOX.L; }
   const miniHTML = c => `<button class="pc-mini ${!c.mine && !c.read ? 'new' : ''}" data-act="carteOpen" data-id="${c.id}">${cardHTML(c, { still: 1 })}<span class="pc-cap"><b>${esc(c.mine ? 'À ' + c.to : c.from)}</b><em>${esc(c.place || '')}${c.place ? ', ' : ''}${ago(c.at)}</em></span>${!c.mine && !c.read ? '<i class="pc-seal">New</i>' : ''}</button>`;
-  ACT.cartes = async d => { BOX.tab = d && d.tab === 'out' ? 'out' : 'in';
+  ACT.cartes = async d => { BOX.tab = d && ['out', 'kept'].includes(d.tab) ? d.tab : 'in';
     openPanel(`<div class="pc-boxh"><h2>Postcards</h2><button class="btn2" data-act="carteNew">${SV.plus}Write</button></div>
-      <div class="seg wide" id="pcTabs"><button type="button" data-t="in" class="${BOX.tab === 'in' ? 'on' : ''}">Received</button><button type="button" data-t="out" class="${BOX.tab === 'out' ? 'on' : ''}">Sent</button></div>
+      <div class="seg wide" id="pcTabs"><button type="button" data-t="in" class="${BOX.tab === 'in' ? 'on' : ''}">Received</button><button type="button" data-t="kept" class="${BOX.tab === 'kept' ? 'on' : ''}">Kept</button><button type="button" data-t="out" class="${BOX.tab === 'out' ? 'on' : ''}">Sent</button></div>
       <div class="pc-list" id="pcList"><p class="small">Opening your mailbox…</p></div>${CLOSE('Close')}`, p => {
       const fill = async () => { const box = p.querySelector('#pcList'); try { const L = await loadBox();
-          box.innerHTML = L.length ? L.map(miniHTML).join('') : `<div class="pc-empty">${MAIL}<b>${BOX.tab === 'in' ? 'No postcards yet' : 'No postcards sent'}</b><span>${BOX.tab === 'in' ? 'When a friend sends you a travel postcard, it will land here.' : 'During your trip, send a card with your best photo.'}</span></div>`;
+          box.innerHTML = L.length ? L.map(miniHTML).join('') : `<div class="pc-empty">${MAIL}<b>${BOX.tab === 'in' ? 'No postcards yet' : BOX.tab === 'kept' ? 'No kept cards' : 'No postcards sent'}</b><span>${BOX.tab === 'in' ? 'When a friend sends you a travel postcard, it will land here.' : BOX.tab === 'kept' ? 'Cards you put away leave your mailbox and wait for you here.' : 'During your trip, send a card with your best photo.'}</span></div>`;
         } catch (_) { box.innerHTML = `<p class="small">${navigator.onLine ? 'The mailbox isn\'t answering, try again in a moment.' : 'No connection to open your mailbox.'}</p>`; } };
       p.querySelectorAll('#pcTabs button').forEach(b => b.onclick = () => { BOX.tab = b.dataset.t; p.querySelectorAll('#pcTabs button').forEach(x => x.classList.toggle('on', x === b)); fill(); });
       fill(); }, { nofocus: true }); };
@@ -123,7 +130,9 @@
       <p class="pc-who">${c.mine ? `Your card for <b>${esc(c.to)}</b>` : `<b>${esc(c.from)}</b> sent you a card`}<em>${esc(dateTxt(c.at))}</em></p>
       <div class="pc-big">${cardHTML(c)}</div>
       <p class="pc-hint">${FLIP}Tap the card to flip it</p>
-      <div class="pc-acts">${c.mine ? '' : `<button class="btn" data-act="carteNew" data-to="${esc(c.from_id)}">Reply with a card</button>`}<button class="btn2" data-act="carteDel" data-id="${c.id}">${c.mine ? 'Remove' : 'Put away'}</button></div>`;
+      <div class="pc-acts">${c.mine ? '' : `<button class="btn" data-act="carteNew" data-to="${esc(c.from_id)}">Reply with a card</button>`}${c.mine ? `<button class="btn2" data-act="carteDel" data-id="${c.id}" data-lbl="Retirer">Remove</button>`
+        : c.kept ? `<button class="btn2" data-act="carteKeep" data-id="${c.id}" data-on="0">Back to mailbox</button><button class="btn2" data-act="carteDel" data-id="${c.id}" data-lbl="Supprimer">Delete</button>`
+        : `<button class="btn2" data-act="carteKeep" data-id="${c.id}" data-on="1">Put away</button>`}</div>`;
     const card = v.querySelector('.pc'); card.onclick = () => flipCard(card);
     card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipCard(card); } };
     requestAnimationFrame(() => v.classList.add('on'));
@@ -131,9 +140,14 @@
   };
   ACT.carteClose = () => { const v = $('pcView'); if (!v) return; v.classList.remove('on'); setTimeout(() => { if (!v.classList.contains('on')) { v.hidden = true; v.innerHTML = ''; } }, 320); };
   ACT.carteDel = async d => { const b = document.querySelector(`#pcView [data-act="carteDel"]`);
-    if (b && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to confirm'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = 'Put away'; } }, 3000); return; }
+    if (b && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to confirm'; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.textContent = b.dataset.lbl || 'Delete'; } }, 3000); return; }
     const { error } = await sb.from('postcards').delete().eq('id', d.id); if (error) { toast(errMsg(error)); return; }
-    BOX.L = BOX.L.filter(x => x.id !== d.id); ACT.carteClose(); toast('Card put away'); };
+    BOX.L = BOX.L.filter(x => x.id !== d.id); ACT.carteClose(); toast(b && b.dataset.lbl === 'Remove' ? 'Card withdrawn' : 'Card deleted'); };
+  // ranger une carte reçue : elle quitte la boîte aux lettres et va dans « Rangées » (rien n'est supprimé)
+  ACT.carteKeep = async d => { const on = d.on !== '0';
+    try { await rpc('postcard_archive', { p_id: d.id, p_on: on }); } catch (e) { toast(errMsg(e)); return; }
+    BOX.L = BOX.L.filter(x => x.id !== d.id); ACT.carteClose(); mailBadge();
+    toast(on ? 'Card moved to Kept' : 'Card moved back to your mailbox'); };
   // depuis l'aperçu en grand : « Répondre » ferme la carte avant d'ouvrir l'écriture
   { const n0 = ACT.carteNew; ACT.carteNew = d => { const v = $('pcView'); if (v && !v.hidden) { ACT.carteClose(); setTimeout(() => n0(d), 330); } else n0(d); }; }
 

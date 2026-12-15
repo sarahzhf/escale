@@ -3436,3 +3436,9 @@ body.kb-open nav[aria-label="Navigation"]{display:none}
 /* fermé, on ne montre que le bas de la scène ; ouvert, le cadre grandit pour laisser sortir les cartes */
 .pc-dos.d3 .pc-dos-f{aspect-ratio:auto;height:calc(var(--w,300px) * .66);overflow:hidden;transition:height .6s cubic-bezier(.3,.75,.25,1)}
 .pc-dos.d3.open .pc-dos-f{height:calc(var(--w,300px) * .86)}
+
+/* en 3D, le dossier ouvert montre lui-même les cartes : pas de liste en dessous, une petite aide à la place */
+.pc-dos.d3 .pc-dos-liste{display:none}
+.dos-aide{display:none;margin:2px 0 0;text-align:center;font-size:.74rem;opacity:.6}
+.pc-dos.d3.open .dos-aide{display:block;animation:aideIn .4s .35s both}
+@keyframes aideIn{from{opacity:0;transform:translateY(-4px)}to{opacity:.6;transform:none}}

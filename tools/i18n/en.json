@@ -4517,5 +4517,7 @@
  "Ta boîte est vide": "Your mailbox is empty",
  "Tes cartes rangées t’attendent dans le dossier.": "Your kept cards are waiting in the folder.",
  "Carte rangée dans le dossier": "Card put away in the folder",
- "Cartes rangées,": "Kept cards,"
+ "Cartes rangées,": "Kept cards,",
+ "Fais glisser tes cartes, touches-en une pour l’ouvrir": "Swipe through your cards, tap one to open it",
+ "Touche ta carte pour l’ouvrir": "Tap your card to open it"
 }

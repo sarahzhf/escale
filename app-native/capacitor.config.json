@@ -2,7 +2,7 @@
   "appId": "com.eskalys.app",
   "appName": "Eskalys",
   "webDir": "www",
-  "backgroundColor": "#E8DCC6",
+  "backgroundColor": "#EFE7D8",
   "ios": {
     "contentInset": "never",
     "scheme": "Eskalys",
@@ -14,7 +14,7 @@
   "plugins": {
     "SplashScreen": {
       "launchAutoHide": false,
-      "backgroundColor": "#E8DCC6",
+      "backgroundColor": "#EFE7D8",
       "showSpinner": false
     },
     "StatusBar": {

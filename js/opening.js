@@ -13,6 +13,8 @@
   if (quiet) { splash.style.transition = 'none'; return finish(); }
   if (reduce || !webgl) return finish();
   setTimeout(finish, 6000); // garde-fou : l'appli ne reste jamais bloquée derrière l'animation
+  // l'animation va se jouer : le logo et le nom de l'écran de lancement ne s'affichent pas avant elle
+  splash.classList.add('three');
 
   const load = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   const C = { green: '#2F4A3A', band: '#B8452C', gold: '#D9A441', paper: '#F7F2E7', edge: '#E9E0CC' };
@@ -80,7 +82,10 @@
 
     let skip = false; const onSkip = () => { skip = true; }; splash.addEventListener('pointerdown', onSkip, { once: true });
     const D = 2900, t0 = performance.now();
+    // appli des stores : l'écran de démarrage du téléphone (fond uni) s'efface dès la première image de l'animation
+    let first = true; const hideNative = () => { try { const S = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.SplashScreen; if (S) S.hide({ fadeOutDuration: 0 }); } catch (_) { } };
     const frame = (now) => {
+      if (first) { first = false; hideNative(); }
       const t = skip ? D : now - t0;
       const a = ease(seg(t, 0, 900)), o = ease(seg(t, 650, 1850)), z = ease(seg(t, 1500, 2700));
       book.position.y = (1 - a) * -0.35 + Math.sin(now / 900) * 0.015 * (1 - o);

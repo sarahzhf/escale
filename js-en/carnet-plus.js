@@ -98,7 +98,7 @@ const COLLAB_TRIPS = new Map();
       p.querySelectorAll('[data-ar]').forEach(b => b.onclick = () => { s.ar = b.dataset.ar; p.querySelectorAll('[data-ar]').forEach(x => x.classList.toggle('on', x === b)); paint(); });
       p.querySelector('#fp-rs').onclick = () => { s.cx = 50; s.cy = 50; s.cz = 1; p.querySelector('#fp-z').value = 1; paint(); };
       p.querySelector('#fp-ok').onclick = () => { save(); closePanel(); bkRender(); toast('Framing saved'); };
-      p.querySelector('[data-close]').addEventListener('click', () => { Object.assign(s, keep); bkRender(); });
+      p.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => { Object.assign(s, keep); bkRender(); }));
     }, { nofocus: true }); };
   /* cadre : aucun, polaroïd (avec légende), bord blanc, arrondi, rond, timbre, pellicule, scotchée… */
   ACT.fpFrame = () => { const e = curEntry(), s = e && e.st[BK.sel]; if (!s || s.k !== 'f') return;

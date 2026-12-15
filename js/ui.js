@@ -123,11 +123,29 @@ const fromPanel = fn => (d = {}) => { if ($('panel').classList.contains('open') 
 
 /* ---------- fenêtres ---------- */
 function openPanel(html, mount, opts = {}) {
-  const p = $('panel'); p.innerHTML = `<div class="grab"></div>` + html; $('scrim').hidden = false;
-  requestAnimationFrame(() => p.classList.add('open')); mount && mount(p);
-  if (!opts.nofocus) setTimeout(() => { const f = p.querySelector('input:not([type=checkbox]),select,textarea'); f && f.focus({ preventScroll: true }); }, 350);
+  const p = $('panel'); p.innerHTML = `<div class="ptop"><div class="grab"></div><button type="button" class="pclose" data-close aria-label="Fermer">${SV.x || '✕'}</button></div>` + html; $('scrim').hidden = false;
+  p.scrollTop = 0; requestAnimationFrame(() => p.classList.add('open')); mount && mount(p);
+  // v2.20.1 : le clavier ne s'ouvre plus tout seul ; il s'ouvre quand on touche un champ (sauf demande explicite opts.focus)
+  if (opts.focus) setTimeout(() => { const f = p.querySelector('input:not([type=checkbox]),select,textarea'); f && f.focus({ preventScroll: true }); }, 350);
 }
-function closePanel() { $('panel').classList.remove('open'); setTimeout(() => { if (!$('panel').classList.contains('open')) $('scrim').hidden = true; }, 350); }
+/* v2.20.1 : fermer simplement une fenêtre du bas.
+   Toucher à côté d'un champ range le clavier ; « Entrée » dans un champ simple aussi ;
+   glisser la fenêtre vers le bas (depuis le haut) la ferme. */
+(() => {
+  const p = $('panel'), isField = el => el && el.matches && el.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select,[contenteditable="true"]');
+  p.addEventListener('pointerdown', e => { const a = document.activeElement; if (isField(a) && !isField(e.target) && !e.target.closest('label.fld,.fld')) a.blur(); }, true);
+  p.addEventListener('keydown', e => { const t = e.target; if (e.key === 'Enter' && t.tagName === 'INPUT' && !t.form) { e.preventDefault(); t.blur(); } });
+  let y0 = null, dy = 0, drag = false;
+  p.addEventListener('touchstart', e => { if (!p.classList.contains('open')) return; const t = e.touches[0], top = p.getBoundingClientRect().top;
+    y0 = (p.scrollTop <= 0 && (t.clientY - top < 70 || !isField(e.target))) ? t.clientY : null; dy = 0; drag = false; }, { passive: true });
+  p.addEventListener('touchmove', e => { if (y0 == null) return; dy = e.touches[0].clientY - y0;
+    if (!drag && dy > 12 && p.scrollTop <= 0) { drag = true; p.style.transition = 'none'; if (isField(document.activeElement)) document.activeElement.blur(); }
+    if (drag) p.style.transform = `translateY(${Math.max(0, dy - 12)}px)`; }, { passive: true });
+  const end = () => { if (y0 == null) return; y0 = null; if (!drag) return; drag = false; p.style.transition = ''; p.style.transform = '';
+    if (dy > 110) closePanel(); };
+  p.addEventListener('touchend', end); p.addEventListener('touchcancel', end);
+})();
+function closePanel() { const a = document.activeElement; if (a && $('panel').contains(a)) a.blur(); $('panel').classList.remove('open'); setTimeout(() => { if (!$('panel').classList.contains('open')) $('scrim').hidden = true; }, 350); }
 $('scrim').onclick = closePanel;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('panel').classList.contains('open')) closePanel(); });
 function confirmIn(p, text, yes, label = 'Supprimer') { const old = p.querySelector('.confirm'); if (old) old.remove(); const d = document.createElement('div'); d.className = 'confirm'; d.innerHTML = `<span>${esc(text)}</span><button class="no">Annuler</button><button class="yes">${esc(label)}</button>`; p.appendChild(d); d.querySelector('.no').onclick = () => d.remove(); d.querySelector('.yes').onclick = yes; d.scrollIntoView({ block: 'nearest' }); }

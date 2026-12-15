@@ -182,10 +182,12 @@
   /* ---------- où on les trouve ---------- */
   // pastille de la boîte aux lettres dans l'onglet Posts
   async function mailBadge() { const b = $('mailBadge'); if (!b || !ME) return;
-    try { const { count } = await sb.from('postcards').select('id', { count: 'exact', head: true }).eq('to_id', ME.id).is('read_at', null); b.hidden = !count; b.textContent = count > 9 ? '9+' : count; } catch (_) { } }
-  { const rf = renderFil; renderFil = async function (more) { const r = await rf.apply(this, arguments);
-      if (!more) { const h = document.querySelector('#s-fil .fhead .r'); if (h && !h.querySelector('[data-act="cartes"]')) h.insertAdjacentHTML('afterbegin', `<button class="iconbtn" data-act="cartes" aria-label="Cartes postales">${MAIL}<span class="bdg" id="mailBadge" hidden></span></button>`); mailBadge(); }
-      return r; }; }
+    try { const { count } = await sb.from('postcards').select('id', { count: 'exact', head: true }).eq('to_id', ME.id).is('read_at', null); mailN = count || 0; b.hidden = !count; b.textContent = count > 9 ? '9+' : count; } catch (_) { } }
+  // le bouton est posé dans l'en-tête tout de suite (pas après le chargement du fil) et y reste quand on change d'onglet
+  let mailN = 0;
+  { const rf = renderFil; renderFil = function (more) { const pr = rf.apply(this, arguments);
+      if (!more) { const h = document.querySelector('#s-fil .fhead .r'); if (h && !h.querySelector('[data-act="cartes"]')) h.insertAdjacentHTML('afterbegin', `<button class="iconbtn" data-act="cartes" aria-label="Cartes postales">${MAIL}<span class="bdg" id="mailBadge"${mailN ? '' : ' hidden'}>${mailN > 9 ? '9+' : mailN || ''}</span></button>`); mailBadge(); }
+      return pr; }; }
   // dans un voyage en cours ou passé : « Envoyer une carte postale »
   { const tl = tripLinksHTML; tripLinksHTML = t => { const h = tl(t), f = info(t); if (f.futur) return h;
       const btn = `<button data-act="carteNew" data-trip="${t.id}">${MAIL}<span><b>Envoyer une carte postale</b><em>Ta plus belle photo de ${esc(place(t))}, pour tes amis</em></span>${SV.chev}</button>`;

@@ -478,7 +478,7 @@ ACT.newChal = fromPanel(async d => {
 });
 
 /* ---------- notifications ---------- */
-const NK = { friend_request: 'veut devenir ton ami', friend_accept: 'a accepté ta demande', reaction: 'a réagi à ta publication', comment: 'a commenté ta publication', challenge: "t'a lancé un défi", challenge_done: 'a relevé ton défi', carnet_invite: 't’invite à remplir son carnet de voyage avec toi', reco_ask: 'te demande tes bonnes adresses pour son prochain voyage', reco_new: 'a partagé une adresse pour ton prochain voyage', reco_thanks: 'te dit merci pour ton adresse', get referral() { return typeof PRO !== 'undefined' && PRO.lock ? 'a rejoint Eskalys grâce à toi : un mois de PRO offert pour vous deux' : 'a rejoint Eskalys grâce à toi'; } };
+const NK = { story_reaction: 'a réagi à ta story', friend_request: 'veut devenir ton ami', friend_accept: 'a accepté ta demande', reaction: 'a réagi à ta publication', comment: 'a commenté ta publication', challenge: "t'a lancé un défi", challenge_done: 'a relevé ton défi', carnet_invite: 't’invite à remplir son carnet de voyage avec toi', reco_ask: 'te demande tes bonnes adresses pour son prochain voyage', reco_new: 'a partagé une adresse pour ton prochain voyage', reco_thanks: 'te dit merci pour ton adresse', get referral() { return typeof PRO !== 'undefined' && PRO.lock ? 'a rejoint Eskalys grâce à toi : un mois de PRO offert pour vous deux' : 'a rejoint Eskalys grâce à toi'; } };
 let lastBadge = 0;
 async function updateBadges(force) {
   if (!ME || (!force && Date.now() - lastBadge < 20000)) return; lastBadge = Date.now();

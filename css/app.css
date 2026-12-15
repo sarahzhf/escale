@@ -3392,3 +3392,40 @@ html.native .phone{bottom:var(--kb,0px)!important;height:auto!important;transiti
 html.native .panel{bottom:0}
 html.native body.kb-open .panel{max-height:calc(100% - 16px)}
 body.kb-open nav[aria-label="Navigation"]{display:none}
+
+/* v2.19.10 : le dossier des cartes postales rangées, en haut des Reçues */
+.pc-dos{grid-column:1 / -1;margin:4px 0 6px}
+.pc-dos-f{position:relative;display:block;width:min(100%,300px);aspect-ratio:300/200;margin:0 auto;padding:0;border:0;background:none;cursor:pointer;perspective:700px;-webkit-tap-highlight-color:transparent}
+.pc-dos-f>span{position:absolute;display:block}
+.pc-dos .dos-front svg{width:100%;height:100%}
+.dos-back{left:3%;right:3%;top:7%;bottom:0;background:#EAD4CB;border-radius:10px;box-shadow:0 10px 22px -12px rgba(60,40,20,.35)}
+.dos-back::after{content:"";position:absolute;right:8%;top:-7%;width:34%;height:12%;background:#EAD4CB;border-radius:8px 8px 0 0}
+.dos-papier{left:9%;right:7%;top:3%;height:40%;background:#FBF8F2;border-radius:4px;transform:rotate(-2deg);box-shadow:0 1px 3px rgba(0,0,0,.08);
+  background-image:radial-gradient(circle,#d9d2c4 1.4px,transparent 1.6px);background-size:9px 9px;background-repeat:repeat-x;background-position:22% 14px;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.dos-cartes{left:0;right:0;top:0;bottom:0;pointer-events:none}
+.dos-cartes i{position:absolute;left:calc(18% + var(--i) * 20%);top:6%;width:36%;aspect-ratio:3/2;background:#F6EFE2;border:3px solid #fff;border-radius:3px;overflow:hidden;
+  box-shadow:0 3px 8px rgba(0,0,0,.16);transform:rotate(calc((var(--i) - 1) * 6deg));transition:transform .55s cubic-bezier(.2,.9,.25,1.2) calc(var(--i) * 60ms),top .55s cubic-bezier(.2,.9,.25,1.2) calc(var(--i) * 60ms)}
+.dos-cartes img{width:100%;height:100%;object-fit:cover;display:block}
+.dos-front{left:0;right:0;bottom:0;height:85%;transform-origin:50% 100%;transition:transform .6s cubic-bezier(.3,.75,.25,1);filter:drop-shadow(0 6px 10px rgba(70,45,20,.22))}
+.dos-front svg{position:absolute;inset:0;width:100%;height:100%}
+.dos-front path{fill:#D6B88F}
+.dos-note{position:absolute;left:7%;top:12%;width:34%;aspect-ratio:1;background:#FBF8F2;border-radius:2px;box-shadow:0 2px 6px rgba(0,0,0,.12);display:flex;flex-direction:column;justify-content:flex-end;padding:8%;text-align:left;transform:rotate(-1.5deg)}
+.dos-note b{font:italic 600 1rem "Playfair Display",Georgia,serif;color:#3B3226}
+.dos-note em{font-style:normal;font-size:.68rem;color:#7a6a55}
+.pc-dos .dos-note .dos-clip{position:absolute;left:12%;top:-12px;width:13px;height:32px;margin:0;color:#a3a8ad;filter:drop-shadow(0 1px 0 rgba(0,0,0,.15))}
+/* ouvert : le rabat tombe vers soi, les cartes sortent en éventail, la liste se déplie dessous */
+.pc-dos.open .dos-front{transform:rotateX(62deg)}
+.pc-dos.open .dos-papier{transform:translateY(-14%) rotate(-4deg)}
+.pc-dos.open .dos-cartes i{top:-12%;transform:rotate(calc((var(--i) - 1) * 12deg)) translateY(calc(var(--i) * 3%))}
+.pc-dos-liste{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s ease}
+.pc-dos-liste>div{overflow:hidden;display:grid;grid-template-columns:1fr 1fr;gap:18px 12px}
+.pc-dos.open .pc-dos-liste{grid-template-rows:1fr}
+.pc-dos.open .pc-dos-liste>div{padding:16px 0 6px}
+.pc-dos-liste .pc-mini{opacity:0;transform:translateY(-14px);transition:opacity .35s,transform .45s cubic-bezier(.2,.8,.2,1)}
+.pc-dos.open .pc-dos-liste .pc-mini{opacity:1;transform:none;transition-delay:.25s}
+/* une carte vient d'y être rangée */
+.pc-dos.recoit .pc-dos-f{animation:dosRecoit .9s cubic-bezier(.3,1.4,.4,1)}
+@keyframes dosRecoit{0%{transform:scale(1)}30%{transform:scale(1.05) rotate(-1deg)}60%{transform:scale(.98)}100%{transform:none}}
+.pc-dos.recoit .dos-cartes i:first-child{animation:dosGlisse .8s ease-out}
+@keyframes dosGlisse{0%{top:-45%;opacity:0}60%{opacity:1}100%{top:6%}}
+@media (prefers-reduced-motion:reduce){.pc-dos *{transition:none!important;animation:none!important}}

@@ -4513,5 +4513,9 @@
  "Carte retirée": "Card withdrawn",
  "Carte supprimée": "Card deleted",
  "Carte rangée dans « Rangées »": "Card moved to Kept",
- "Carte remise dans ta boîte aux lettres": "Card moved back to your mailbox"
+ "Carte remise dans ta boîte aux lettres": "Card moved back to your mailbox",
+ "Ta boîte est vide": "Your mailbox is empty",
+ "Tes cartes rangées t’attendent dans le dossier.": "Your kept cards are waiting in the folder.",
+ "Carte rangée dans le dossier": "Card put away in the folder",
+ "Cartes rangées,": "Kept cards,"
 }

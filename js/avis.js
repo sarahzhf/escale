@@ -37,7 +37,29 @@
     }, { nofocus: true });
     if (auto) { const a = get('ask') || { n: 0 }; put('ask', { n: a.n + 1, at: Date.now() }); }
   }
-  ACT.rateApp = () => { closePanel(); setTimeout(() => rateSheet(false), 380); };
+  /* v2.20.2 : notes sur l'App Store et Google Play.
+     Dans l'appli des stores, au bon moment, c'est la fenêtre officielle d'Apple ou de Google qui s'affiche
+     (c'est eux qui décident si elle apparaît, 3 fois par an au plus sur iPhone). La note va directement sur la page du store.
+     On ne filtre pas selon la note privée : tout le monde voit la même fenêtre. */
+  const STORE = { ios: 'itms-apps://apps.apple.com/app/id6845644690?action=write-review', android: 'market://details?id=com.eskalys.app' };
+  const native = () => !!(window.ESK_NATIVE && STORE[window.ESK_PLATFORM]);
+  const reviewPlugin = () => { const C = window.Capacitor; return (C && C.Plugins && C.Plugins.CapgoInAppReview) || null; };
+  async function storeAsk() {
+    const r = reviewPlugin(); if (!r) return false;
+    try { await r.requestReview(); put('store', Date.now()); return true; } catch (_) { return false; }
+  }
+  /** Ouvre la page « Écrire un avis » du store (depuis les réglages, toujours possible). */
+  function storePage() { put('store', Date.now()); location.href = STORE[window.ESK_PLATFORM]; }
+  ACT.rateApp = () => { closePanel(); setTimeout(() => native() ? storeSheet() : rateSheet(false), 380); };
+  function storeSheet() {
+    const ios = window.ESK_PLATFORM === 'ios';
+    openPanel(`<div class="avis"><h2>Noter Eskalys</h2><p class="small">${ios ? "Une note et quelques mots sur l'App Store aident beaucoup d'autres voyageurs à découvrir Eskalys." : "Une note et quelques mots sur Google Play aident beaucoup d'autres voyageurs à découvrir Eskalys."}</p>
+      <button class="btn full" id="av-store">${ios ? "Noter sur l'App Store" : 'Noter sur Google Play'}<i>${SV.star}</i></button>
+      <button class="ghostbtn full" id="av-prive">Envoyer un avis privé à l'équipe</button></div>${CLOSE('Annuler')}`, p => {
+      p.querySelector('#av-store').onclick = () => { closePanel(); storePage(); };
+      p.querySelector('#av-prive').onclick = () => { closePanel(); setTimeout(() => rateSheet(false), 380); };
+    }, { nofocus: true });
+  }
 
   ACT.feedback = () => { closePanel(); setTimeout(() => { let kind = 'idee';
     openPanel(`<div class="avis"><h2>Ton avis compte</h2><p class="small">Une idée, un bug, une remarque : tout arrive directement à l'équipe d'Eskalys.</p>
@@ -54,11 +76,15 @@
 
   /* demande au bon moment : premier voyage terminé, ou 4e ouverture */
   function maybeAsk() {
-    if (typeof ME === 'undefined' || !ME || get('rated') || document.body.classList.contains('gated')) return;
+    if (typeof ME === 'undefined' || !ME || document.body.classList.contains('gated')) return;
     if (document.querySelector('.guide') || $('panel').classList.contains('open')) return;
-    const a = get('ask') || { n: 0, at: 0 }; if (a.n >= 3 || Date.now() - a.at < 60 * 864e5) return;
     const opens = get('opens') || 0, done = (S.trips || []).some(t => !info(t).futur && !info(t).enCours);
-    if (opens >= 4 || done) rateSheet(true);
+    if (!(opens >= 4 || done)) return;
+    // appli des stores : fenêtre officielle d'Apple ou de Google, au plus une demande tous les 120 jours de notre côté
+    if (native() && reviewPlugin()) { const st = get('store'); if (st && Date.now() - st < 120 * 864e5) return; put('store', Date.now()); storeAsk(); return; }
+    if (get('rated')) return;
+    const a = get('ask') || { n: 0, at: 0 }; if (a.n >= 3 || Date.now() - a.at < 60 * 864e5) return;
+    rateSheet(true);
   }
   let counted = false;
   const go0 = go;

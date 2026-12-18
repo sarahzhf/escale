@@ -26,7 +26,9 @@
   const payKey = () => 'escale:pay:' + (ME && ME.id);
   const getPay = () => { try { return JSON.parse(localStorage.getItem(payKey()) || '{}') || {}; } catch (_) { return {}; } };
   const setPay = v => { try { localStorage.setItem(payKey(), JSON.stringify(v)); } catch (_) { } };
-  const openUrl = u => { if (typeof window.eskOpen === 'function') window.eskOpen(u); else window.open(u, '_blank', 'noopener'); };
+  // paiement : dans l'appli des stores, on quitte Eskalys pour que le téléphone ouvre directement l'appli Revolut ou PayPal
+  // (lien universel), ou leur site si l'appli n'est pas installée. Dans un navigateur : nouvel onglet.
+  const openPay = u => { if (window.ESK_NATIVE) location.href = u; else { const w = window.open(u, '_blank', 'noopener'); if (!w) location.href = u; } };
 
   let MV = null; // { view: 'list' | 'thread', other, items, timer }
   let THREADS = [], FRIENDS = null, unreadN = 0;
@@ -185,8 +187,8 @@
       <div class="ms-two"><button class="btn2" data-act="msgAns" data-id="${s.id}" data-a="reglee">C'est déjà réglé</button><button class="btn2" data-act="msgAns" data-id="${s.id}" data-a="refusee">Pas d'accord</button></div>
       <p class="small ms-note">Eskalys ne fait aucun paiement : le bouton ouvre l'appli de paiement de ${esc(name)}, c'est toi qui valides.</p></div>${CLOSE('Fermer')}`, null, { nofocus: true }); };
   ACT.msgPay = async d => { const s = item(d.id); if (!s) return; const p = s.payload || {}, part = Math.round(Number(p.part || 0) * 100) / 100;
-    if (d.w === 'rev' && HANDLE.test(p.rev || '')) { try { await navigator.clipboard.writeText(String(part).replace('.', ',')); } catch (_) { } toast(`Montant ${euro(part)} copié : colle-le dans Revolut`); openUrl('https://revolut.me/' + encodeURIComponent(p.rev)); }
-    else if (d.w === 'pp' && HANDLE.test(p.pp || '')) openUrl(`https://paypal.me/${encodeURIComponent(p.pp)}/${part.toFixed(2)}EUR`); };
+    if (d.w === 'rev' && HANDLE.test(p.rev || '')) { try { await navigator.clipboard.writeText(String(part).replace('.', ',')); } catch (_) { } toast(`Montant ${euro(part)} copié : colle-le dans Revolut`); openPay('https://revolut.me/' + encodeURIComponent(p.rev)); }
+    else if (d.w === 'pp' && HANDLE.test(p.pp || '')) openPay(`https://paypal.me/${encodeURIComponent(p.pp)}/${Number.isInteger(part) ? part : part.toFixed(2)}EUR`); };
   ACT.msgDepOk = async d => { const s = item(d.id); if (!s) return; const p = s.payload || {};
     if (noTrip()) return;
     const L = S.trips.filter(t => paysOf(t).includes(p.cc)).sort((a, b) => D(b.du) - D(a.du)), t = L[0] || sorted()[0];

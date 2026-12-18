@@ -24,7 +24,7 @@ function postCard(p) {
   const n = p.photos.length;
   return `<article class="post" data-post="${p.id}">
    <div class="ph-head">${avatar(u)}<button class="who" data-act="openUser" data-u="${p.author_id}"><b>${esc(u.display_name)}</b><span>${p.country_code ? flag(p.country_code) : ''}${esc(p.place)}, ${ago(p.created_at)}, ${visTag(p.visibility)}</span></button><button class="more2" data-act="postMenu" data-p="${p.id}" aria-label="Options">${SV.dots}</button></div>
-   <div class="car"><div class="track2" data-count="${n}">${p.photos.map(ph => `<div class="slide">${IMG(ph, p.place)}</div>`).join('') || '<div class="slide"></div>'}</div>
+   <div class="car"><div class="track2" data-count="${n}">${p.photos.map(ph => isVid(ph) ? `<div class="slide vid">${VID(ph, 'pv')}<button type="button" class="vsnd" data-act="vidSound" aria-label="Turn sound on">${VOL(false)}</button></div>` : `<div class="slide">${IMG(ph, p.place)}</div>`).join('') || '<div class="slide"></div>'}</div>
      ${n > 1 ? `<span class="cnt">1 / ${n}</span>` : ''}${mine && p.trip_id && trip(p.trip_id) ? `<button class="place" data-open="${p.trip_id}">${SV.book}See the journal</button>` : `<span class="place">${SV.place}${esc(p.place)}</span>`}</div>
    <div class="pact"><button class="${p.my_reaction === '❤️' ? 'liked' : ''}" data-act="react" data-p="${p.id}" data-e="❤️" aria-label="Like">${p.my_reaction && p.my_reaction !== '❤️' ? `<span class="rx">${esc(p.my_reaction)}</span>` : (p.my_reaction === '❤️' ? SV.heartF : SV.heart)}</button>
      <button data-act="tray" data-p="${p.id}" aria-label="React">${SV.smile}</button>
@@ -183,7 +183,7 @@ ACT.compose = fromPanel(d => {
   const ch = d.chal ? CHALS.find(c => c.id === d.chal) : null;
   openPanel(`<h2>${ch ? 'Complete the challenge' : 'Post a memory'}</h2>${ch ? `<p class="small">${SV.target} ${esc(ch.place)}, sent by ${first(ch.other.display_name)}</p>` : ''}
    <label class="fld"><span>Trip</span><select id="cp-trip">${sorted().map(x => `<option value="${x.id}" ${x.id === t.id ? 'selected' : ''}>${esc(place(x))}</option>`).join('')}</select></label>
-   <div class="fld"><span>Photos (6 maximum)</span><div class="pick-grid" id="cp-grid"></div></div>
+   <div class="fld"><span>Photos and video (6 maximum)</span><div class="pick-grid" id="cp-grid"></div><button type="button" class="btn2 g cp-vid" data-act="compVideo">${PLAY}Add a video (30 s maximum)</button></div>
    <label class="fld"><span>Caption</span><textarea id="cp-cap" maxlength="2200" placeholder="Tell us about this moment">${ch ? esc(`Challenge from ${String(ch.other.display_name).split(' ')[0]} completed: ${ch.place}.`) : ''}</textarea></label>
    <button type="button" class="togrow" id="cp-bud" aria-pressed="false"><div><b>Attach the expense summary</b><span>The total per person, without the details of your expenses</span></div><i class="sw"></i></button>
    <div class="fld"><span>Who can see it?</span><div class="visopts" id="cp-vis"></div></div>
@@ -192,7 +192,8 @@ ACT.compose = fromPanel(d => {
     const b = p.querySelector('#cp-bud'); b.onclick = () => { comp.bud = !comp.bud; b.classList.toggle('on', comp.bud); b.setAttribute('aria-pressed', comp.bud); };
     renderCompGrid(); renderCompVis();
     p.querySelector('#cp-ok').onclick = async () => {
-      if (!comp.sel.length) { toast('Choose at least one photo'); return; }
+      if (!comp.sel.length) { toast('Choose at least one photo or video'); return; }
+      if (comp.busy) { toast("The video is still uploading"); return; }
       const btn = p.querySelector('#cp-ok'); btn.disabled = true;
       try {
         const tt = trip(comp.trip);
@@ -208,8 +209,46 @@ ACT.compose = fromPanel(d => {
 });
 function compPool(t) { return [t.cover, ...t.entrees.flatMap(e => e.photos)].filter(Boolean); }
 function renderCompGrid() { const g = $('cp-grid'); if (!g) return; const pool = [...new Set([...comp.extra, ...compPool(trip(comp.trip))])];
-  g.innerHTML = pool.map(src => { const i = comp.sel.indexOf(src); return `<button type="button" class="${i >= 0 ? 'on' : ''}" data-act="compSel" data-src="${esc(src)}">${IMG(src)}<span class="n">${i >= 0 ? i + 1 : ''}</span></button>`; }).join('') + `<button type="button" class="imp" data-photo="compose|new" aria-label="Import a photo">${SV.cam}Import</button>`; }
+  g.innerHTML = pool.map(src => { const i = comp.sel.indexOf(src); return `<button type="button" class="${i >= 0 ? 'on' : ''}" data-act="compSel" data-src="${esc(src)}">${MEDIA(src)}${isVid(src) ? `<span class="vtag">${PLAY}</span>` : ''}<span class="n">${i >= 0 ? i + 1 : ''}</span></button>`; }).join('') + `<button type="button" class="imp" data-photo="compose|new" aria-label="Import a photo">${SV.cam}Import</button>`; }
 function renderCompVis() { const v = $('cp-vis'); if (!v) return; v.innerHTML = Object.entries(VIS).map(([k, x]) => `<button type="button" class="${comp.vis === k ? 'on' : ''}" data-act="compVis" data-v="${k}">${x.ic()}${x.n}<span>${x.d}</span></button>`).join(''); }
+/* ---------- v2.20.2 : vidéos courtes dans les publications ---------- */
+const PLAY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>';
+const VOL = on => on ? '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>'
+  : '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+const VID_MAX_S = 30.5, VID_MAX_MB = 50;
+ACT.compVideo = () => {
+  if (!comp) return; if (comp.sel.some(isVid)) { toast('One video per post'); return; }
+  if (comp.sel.length >= 6) { toast('6 maximum'); return; }
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'video/mp4,video/quicktime,video/*';
+  inp.onchange = async () => { const f = inp.files && inp.files[0]; if (!f) return;
+    const ext = /quicktime|\.mov$/i.test(f.type + ' ' + f.name) ? 'mov' : 'mp4';
+    if (!/^video\//.test(f.type) && !/\.(mp4|mov|m4v)$/i.test(f.name)) { toast("This file isn't a video"); return; }
+    if (f.size > VID_MAX_MB * 1e6) { toast('Video too large (50 MB maximum). Trim it in Photos.'); return; }
+    const dur = await new Promise(res => { const v = document.createElement('video'), u = URL.createObjectURL(f); v.preload = 'metadata'; v.muted = true;
+      v.onloadedmetadata = () => { URL.revokeObjectURL(u); res(v.duration); }; v.onerror = () => { URL.revokeObjectURL(u); res(NaN); }; v.src = u; });
+    if (!isFinite(dur)) { toast('This video can\'t be played'); return; }
+    if (dur > VID_MAX_S) { toast('Video too long: 30 seconds maximum. Trim it in Photos.'); return; }
+    const path = `${ME.id}/post/${uid()}.${ext}`;
+    comp.busy = true; const b = document.querySelector('.cp-vid'); if (b) { b.disabled = true; b.textContent = 'Uploading video…'; }
+    try {
+      const { error } = await sb.storage.from('media').upload(path, f, { contentType: ext === 'mov' ? 'video/quicktime' : 'video/mp4', upsert: false });
+      if (error) throw error;
+      URLS.set(path, { url: URL.createObjectURL(f), exp: Date.now() + 3300e3 });
+      comp.extra.unshift(path); if (comp.sel.length < 6) comp.sel.push(path); renderCompGrid(); toast('Video added');
+    } catch (e) { toast('Couldn\'t upload the video: ' + errMsg(e)); }
+    finally { comp.busy = false; const b2 = document.querySelector('.cp-vid'); if (b2) { b2.disabled = false; b2.innerHTML = `${PLAY}Add a video (30 s maximum)`; } }
+  };
+  inp.click();
+};
+/** Son de la vidéo d'une publication (coupé par défaut). */
+ACT.vidSound = (d, el) => { const v = el.parentNode.querySelector('video'); if (!v) return; v.muted = !v.muted; el.innerHTML = VOL(!v.muted); el.setAttribute('aria-label', v.muted ? 'Turn sound on' : 'Mute'); if (v.paused) v.play().catch(() => {}); };
+/* Lecture automatique, sans le son, quand la vidéo est bien visible ; pause sinon. Toucher la vidéo : pause ou lecture. */
+const vidIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { const v = e.target;
+  if (e.isIntersecting && e.intersectionRatio >= .6) { if (!v.dataset.user) v.play().catch(() => {}); } else if (!v.paused) v.pause(); }), { threshold: [0, .6] }) : null;
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) (n.matches?.('video.pv') ? [n] : n.querySelectorAll ? n.querySelectorAll('video.pv') : []).forEach(v => {
+  if (v.dataset.io) return; v.dataset.io = 1; if (vidIO) vidIO.observe(v);
+  v.addEventListener('click', () => { if (v.paused) { delete v.dataset.user; v.play().catch(() => {}); } else { v.dataset.user = 1; v.pause(); } }); }); })
+  .observe(document.documentElement, { childList: true, subtree: true });
 ACT.compSel = d => { const i = comp.sel.indexOf(d.src); if (i >= 0) comp.sel.splice(i, 1); else if (comp.sel.length < 6) comp.sel.push(d.src); else toast('6 photos maximum'); renderCompGrid(); };
 ACT.compVis = d => { comp.vis = d.v; renderCompVis(); };
 function celebrate(title, sub) { const el = document.createElement('div'); el.className = 'celebrate'; el.innerHTML = `<div><i>🎉</i><b>${esc(title)}</b><span>${esc(sub)}</span></div>`; document.body.appendChild(el); setTimeout(() => el.remove(), 2000); }
@@ -234,7 +273,7 @@ async function profileHTML(id) {
   PROF = pr;
   let body = '';
   if (tab === 'posts') { const list = await rpc('feed', { p_scope: 'user', p_user: id, p_limit: 50 }); list.forEach(p => POSTS.set(p.id, p));
-    body = list.length ? `<div class="pgrid">${list.map(p => `<button data-act="openPost" data-p="${p.id}" aria-label="${esc(p.place)}">${p.photos[0] ? IMG(p.photos[0]) : ''}${p.photos.length > 1 ? `<span class="mul">${SV.multi}</span>` : ''}${me ? `<span class="vi">${VIS[p.visibility].ic()}</span>` : ''}<span class="lk">❤️ ${Object.values(p.reactions || {}).reduce((a, b) => a + b, 0)}</span></button>`).join('')}</div>` : `<div class="emptyj">${me ? "You haven’t posted anything yet." : 'No visible posts.'}</div>`; }
+    body = list.length ? `<div class="pgrid">${list.map(p => `<button data-act="openPost" data-p="${p.id}" aria-label="${esc(p.place)}">${p.photos[0] ? MEDIA(p.photos[0]) : ''}${p.photos.some(isVid) ? `<span class="mul">${PLAY}</span>` : p.photos.length > 1 ? `<span class="mul">${SV.multi}</span>` : ''}${me ? `<span class="vi">${VIS[p.visibility].ic()}</span>` : ''}<span class="lk">❤️ ${Object.values(p.reactions || {}).reduce((a, b) => a + b, 0)}</span></button>`).join('')}</div>` : `<div class="emptyj">${me ? "You haven’t posted anything yet." : 'No visible posts.'}</div>`; }
   else if (tab === 'albums') {
     if (me) body = S.trips.length ? `<div class="albums">${sorted().map(t => `<div class="album">${phHTML(t.cover, `${t.id}|cover`)}<button class="open" data-open="${t.id}"><b>${esc(short(t))}</b><span>${photosCount(t)} photos, ${D(t.du).getFullYear()}</span></button><button class="vis pill" data-act="albumVis" data-trip="${t.id}" aria-label="Change the visibility">${VIS[VIS_TO_DB[t.vis || 'prive']].ic()}${VISN[t.vis || 'prive']}</button></div>`).join('')}</div><p class="demo-note">Tap an album’s badge to choose who can see it. Your expenses always stay private.</p>` : `<div class="emptyj">Create a trip to get your first album.</div>`;
     else { const al = await rpc('get_albums', { p_user: id }); body = al.length ? `<div class="albums">${al.map(a => `<div class="album"><div class="ph ${a.cover_path ? 'has' : ''}">${a.cover_path ? IMG(a.cover_path) : ''}</div><button class="open" data-act="openAlbum" data-trip="${a.id}"><b>${esc(a.city)}</b><span>${a.photo_count} photos, ${new Date(a.start_date).getFullYear()}</span></button></div>`).join('')}</div>` : `<div class="emptyj">No albums shared with you.</div>`; }

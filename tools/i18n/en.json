@@ -4549,5 +4549,22 @@
  "Noter sur l'App Store": "Rate on the App Store",
  "Noter sur Google Play": "Rate on Google Play",
  "Envoyer un avis privé à l'équipe": "Send private feedback to the team",
- "Noter Eskalys": "Rate Eskalys"
+ "Noter Eskalys": "Rate Eskalys",
+ "Rien reçu après une minute ? Regarde dans tes courriers indésirables (surtout avec Hotmail ou Outlook).": "Nothing after a minute? Check your spam or junk folder (especially with Hotmail or Outlook).",
+ "ton adresse": "your address",
+ "Activer le son": "Turn sound on",
+ "Couper le son": "Mute",
+ "Photos et vidéo (6 maximum)": "Photos and video (6 maximum)",
+ "Ajouter une vidéo (30 s maximum)": "Add a video (30 s maximum)",
+ "Choisis au moins une photo ou une vidéo": "Choose at least one photo or video",
+ "La vidéo est encore en cours d'envoi": "The video is still uploading",
+ "Une vidéo par publication": "One video per post",
+ "Ce fichier n'est pas une vidéo": "This file isn't a video",
+ "Vidéo trop lourde (50 Mo maximum). Raccourcis-la dans Photos.": "Video too large (50 MB maximum). Trim it in Photos.",
+ "Vidéo trop longue : 30 secondes maximum. Coupe-la dans Photos.": "Video too long: 30 seconds maximum. Trim it in Photos.",
+ "Envoi de la vidéo…": "Uploading video…",
+ "Vidéo ajoutée": "Video added",
+ "Envoi de la vidéo impossible : ": "Couldn't upload the video: ",
+ "Envoi de la vidéo impossible :": "Couldn't upload the video:",
+ "6 maximum": "6 maximum"
 }

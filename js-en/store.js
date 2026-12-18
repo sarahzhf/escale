@@ -156,22 +156,37 @@ addEventListener('offline', () => setOnline(false));
 /* ---------- photos ---------- */
 const URLS = new Map();     // chemin -> {url, exp}
 const WAIT = new Set();
+const SIGN_TRY = new Map(); // chemin -> nombre d'essais ratés
 let signTimer = null;
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 function M(path) { if (!path) return ''; if (/^(data:|blob:)/.test(path)) return path; const c = URLS.get(path); if (c && c.exp > Date.now()) return c.url; WAIT.add(path); clearTimeout(signTimer); signTimer = setTimeout(signWaiting, 30); return ''; }
 /** Balise image pour un chemin du stockage privé : le lien temporaire est ajouté dès qu'il est obtenu. */
 function IMG(path, alt = '', cls = '') { if (!path) return ''; const u = M(path); return `<img ${cls ? `class="${cls}" ` : ''}data-p="${esc(path)}" src="${u || BLANK}" alt="${esc(alt)}" loading="lazy" decoding="async"${u ? '' : ' data-wait="1"'}>`; }
+/* v2.20.2 : vidéos courtes dans les publications. Même mécanisme de lien temporaire que les photos.
+   « #t=0.1 » fait afficher la première image sur iPhone sans lancer la vidéo. */
+const isVid = p => /\.(mp4|mov)$/i.test(String(p || ''));
+function VID(path, cls = '') { if (!path) return ''; const u = M(path); return `<video ${cls ? `class="${cls}" ` : ''}data-p="${esc(path)}"${u ? ` src="${u}#t=0.1"` : ' data-wait="1"'} playsinline muted loop preload="metadata" disablepictureinpicture></video>`; }
+/** Photo ou vidéo selon le fichier. */
+function MEDIA(path, alt = '', cls = '') { return isVid(path) ? VID(path, cls) : IMG(path, alt, cls); }
+const setMediaSrc = (el, url) => { el.src = el.tagName === 'VIDEO' ? url + '#t=0.1' : url; };
 async function signWaiting() {
   const list = [...WAIT].filter(p => !URLS.has(p) || URLS.get(p).exp <= Date.now()); WAIT.clear(); if (!list.length) return;
   for (let i = 0; i < list.length; i += 100) {
     const part = list.slice(i, i + 100);
     const { data, error } = await sb.storage.from('media').createSignedUrls(part, 3600);
-    if (error) { if (isNetwork(error)) setTimeout(() => { part.forEach(p => WAIT.add(p)); signWaiting(); }, 5000); continue; }
+    // v2.20.2 : au tout premier affichage, la session peut être en train de se renouveler (jeton expiré) : les photos restaient grises.
+    // On réessaie aussi pour les autres erreurs, 3 fois au plus, après avoir rafraîchi la session.
+    if (error) { const n = (SIGN_TRY.get(part[0]) || 0) + 1; part.forEach(p => SIGN_TRY.set(p, n));
+      if (isNetwork(error)) setTimeout(() => { part.forEach(p => WAIT.add(p)); signWaiting(); }, 5000);
+      else if (n <= 3) setTimeout(async () => { try { await sb.auth.getSession(); } catch (_) {} part.forEach(p => WAIT.add(p)); signWaiting(); }, 800 * n);
+      continue; }
+    part.forEach(p => SIGN_TRY.delete(p));
     data.forEach(x => { if (x.signedUrl) URLS.set(x.path, { url: x.signedUrl, exp: Date.now() + 3300e3 }); else URLS.set(x.path, { url: '', exp: Date.now() + 600e3 }); });
   }
-  document.querySelectorAll('img[data-wait]').forEach(im => { const c = URLS.get(im.dataset.p); if (c) { im.removeAttribute('data-wait'); if (c.url) im.src = c.url; else { const ph = im.closest('.ph'); if (ph) ph.classList.remove('has'); im.remove(); } } });
+  document.querySelectorAll('img[data-wait],video[data-wait]').forEach(im => { const c = URLS.get(im.dataset.p); if (c) { im.removeAttribute('data-wait'); if (c.url) setMediaSrc(im, c.url); else { const ph = im.closest('.ph'); if (ph) ph.classList.remove('has'); im.remove(); } } });
 }
-new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.matches?.('img[data-wait]') || n.querySelector?.('img[data-wait]'))) { (n.matches('img[data-wait]') ? [n] : n.querySelectorAll('img[data-wait]')).forEach(im => { const u = M(im.dataset.p); if (u) { im.src = u; im.removeAttribute('data-wait'); } }); } })
+const WSEL = 'img[data-wait],video[data-wait]';
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && (n.matches?.(WSEL) || n.querySelector?.(WSEL))) { (n.matches(WSEL) ? [n] : n.querySelectorAll(WSEL)).forEach(im => { const u = M(im.dataset.p); if (u) { setMediaSrc(im, u); im.removeAttribute('data-wait'); } }); } })
   .observe(document.documentElement, { childList: true, subtree: true });
 
 /** Redimensionne, retire les métadonnées (position GPS, appareil) et envoie une photo. */

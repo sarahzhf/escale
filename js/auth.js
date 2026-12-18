@@ -53,7 +53,7 @@ function welcome() {
 }
 function signupForm(prefill = {}) {
   showGate(`<button class="gback" data-auth="welcome" aria-label="Retour">${SV.back}</button><h2>Créer un compte</h2>${googleBtn()}
-    <form id="su" novalidate>
+    <form id="su" novalidate><label class="hp" aria-hidden="true">Site web<input id="su-web" name="website" type="text" tabindex="-1" autocomplete="off"></label>
       <label class="fld"><span>Prénom ou nom affiché</span><input id="su-n" maxlength="40" autocomplete="given-name" required value="${esc(prefill.n || '')}"></label>
       <label class="fld"><span>Identifiant (pour que tes amis te trouvent)</span><div class="handle"><b>@</b><input id="su-h" maxlength="24" autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="ex. sarah.voyage" value="${esc(prefill.h || '')}"></div><ul class="pwrules" id="su-hr" aria-live="polite"></ul></label>
       <label class="fld"><span>E-mail</span><input id="su-e" type="email" maxlength="254" autocomplete="email" required value="${esc(prefill.e || '')}"></label>
@@ -71,7 +71,11 @@ function signupForm(prefill = {}) {
     p.oninput = rules; rules();
     g.querySelector('#su-n').oninput = e => { const h = g.querySelector('#su-h'); if (!h.dataset.touched) h.value = norm(e.target.value).replace(/ /g, '.').slice(0, 20); };
     g.querySelector('#su-h').oninput = e => { e.target.dataset.touched = 1; e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9._]/g, ''); };
+    const shownAt = Date.now();
     g.querySelector('#su').onsubmit = async ev => { ev.preventDefault();
+      // v2.20.2 : anti-robots sans rien demander aux vrais gens : champ invisible qu'un humain ne remplit jamais,
+      // et un formulaire rempli en moins de 3 secondes. Le robot croit que c'est parti, mais rien n'est créé.
+      if (g.querySelector('#su-web').value || Date.now() - shownAt < 3000) { const e0 = g.querySelector('#su-e').value.trim().toLowerCase(); return checkEmail(e0 || 'ton adresse'); }
       const n = g.querySelector('#su-n').value.trim(), h = g.querySelector('#su-h').value.trim(), e = g.querySelector('#su-e').value.trim().toLowerCase(), pw = p.value, err = g.querySelector('#su-err');
       err.textContent = '';
       if (!n) return err.textContent = 'Indique ton prénom.';
@@ -93,7 +97,7 @@ function signupForm(prefill = {}) {
 /** Page jolie qui dit que le compte est confirmé (confirme.html). */
 const CONFIRM_URL = () => (CFG.siteUrl || location.origin).replace(/\/$/, '') + '/confirme.html';
 function checkEmail(email) {
-  showGate(`<div class="gicon">${SV.send}</div><h2>Vérifie ta boîte mail</h2><p class="gtext">Nous avons envoyé un lien de confirmation à <b>${esc(email)}</b>. Ouvre-le pour activer ton compte, puis reviens ici.</p>
+  showGate(`<div class="gicon">${SV.send}</div><h2>Vérifie ta boîte mail</h2><p class="gtext">Nous avons envoyé un lien de confirmation à <b>${esc(email)}</b>. Ouvre-le pour activer ton compte, puis reviens ici.</p><p class="gtext small">Rien reçu après une minute ? Regarde dans tes courriers indésirables (surtout avec Hotmail ou Outlook).</p>
     <button class="gbtn primary" data-auth="login">J'ai confirmé, me connecter</button><button class="gbtn" id="ce-again">Renvoyer l'e-mail</button><p class="gerr" id="ce-msg" role="status"></p>`, g => {
     bindAuth(g);
     const again = g.querySelector('#ce-again'); cooldown(again, 60);

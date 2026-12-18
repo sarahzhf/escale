@@ -9,6 +9,7 @@
   color-scheme:light;
 }
 html,body{height:100%}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 body{margin:0;background:linear-gradient(180deg,var(--sky) 0%,var(--pale) 55%,var(--lilac) 100%);color:var(--ink);font-family:var(--ui);-webkit-font-smoothing:antialiased;display:flex;align-items:center;justify-content:center;padding-inline:max(16px,env(safe-area-inset-left,0px)) max(16px,env(safe-area-inset-right,0px));padding-block:24px}
 *{box-sizing:border-box}
 [hidden]{display:none!important}

@@ -3,7 +3,7 @@
 # À lancer SUR LE SERVEUR :
 #   curl -fsSL https://raw.githubusercontent.com/sarahzhf/escale/main/supabase/serveur-stores/9-v2-20-2.sh -o /tmp/v2202.sh && sudo bash /tmp/v2202.sh
 set -euo pipefail
-RAW=https://raw.githubusercontent.com/sarahzhf/escale/main
+RAW=${RAW:-https://raw.githubusercontent.com/sarahzhf/escale/main}
 DOCKER=/home/sarah/supabase-project
 cd "$DOCKER"
 PW=$(grep -E '^POSTGRES_PASSWORD=' .env | head -1 | cut -d= -f2- | tr -d '"'"'")

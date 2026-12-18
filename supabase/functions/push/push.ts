@@ -26,6 +26,7 @@ function message(kind: string, who: string, place: string | null, post: string |
     case "friend_request": return { cat: "amis", title: en ? "Friend request" : "Demande d'ami", body: en ? `${who} wants to be your friend` : `${who} veut devenir ton ami`, url: "/?go=amis" };
     case "friend_accept": return { cat: "amis", title: en ? "New friend" : "Nouvel ami", body: en ? `${who} accepted your friend request` : `${who} a accepté ta demande d'ami`, url: "/?go=amis" };
     case "story_reaction": return { cat: "social", title: en ? "Your story" : "Ta story", body: en ? `${who} reacted to your story` : `${who} a réagi à ta story`, url: "/?go=fil" };
+    case "share": return { cat: "amis", title: en ? "Messages" : "Messages", body: en ? `${who} shared something with you` : `${who} a partagé quelque chose avec toi`, url: "/?go=messages" };
     case "postcard": return { cat: "amis", title: en ? "You've got mail ✉️" : "Une carte postale ✉️", body: en ? `${who} sent you a postcard` : `${who} t'a envoyé une carte postale`, url: "/?go=cartes" };
     default: return null;
   }

@@ -282,7 +282,7 @@ async function profileHTML(id) {
   else { const list = await rpc('feed', { p_scope: 'saved', p_limit: 50 }); body = `<div class="feed">${list.map(postCard).join('') || '<div class="emptyfeed">Save posts with the bookmark to find them here.</div>'}</div>`; }
   const rel = pr.relation;
   const actions = me ? `<button class="btn2" data-act="editProfile">${SV.edit}Edit</button><button class="btn2 g" data-act="compose">${SV.plus}Post</button>`
-    : rel === 'friend' ? `<button class="btn2" data-act="unfriend" data-u="${id}">${SV.check}Friends</button><button class="btn2 g" data-act="newChal" data-u="${id}">${SV.target}Challenge</button>`
+    : rel === 'friend' ? `<button class="btn2" data-act="unfriend" data-u="${id}">${SV.check}Friends</button><button class="btn2 g" data-act="newChal" data-u="${id}">${SV.target}Challenge</button><button class="btn2" data-act="msgWith" data-u="${id}" aria-label="Messages">${SV.send}</button>`
     : rel === 'sent' ? `<button class="btn2" data-act="cancelReq" data-u="${id}">Request sent</button>`
     : rel === 'received' ? `<button class="btn2 g" data-act="acceptReq" data-u="${id}">${SV.check}Accept</button><button class="btn2" data-act="declineReq" data-u="${id}">Decline</button>`
     : `<button class="btn2 g" data-act="addFriend" data-u="${id}">${SV.userPlus}Add</button>`;

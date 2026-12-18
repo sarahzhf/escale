@@ -327,6 +327,8 @@ ACT.setMfa = async () => { const { data } = await sb.auth.mfa.listFactors(); con
 ACT.exportData = () => openPanel(`<h2>Télécharger mes données</h2><p class="small" style="line-height:1.55">Tu reçois un fichier ZIP avec toutes tes données au format JSON (compte, profil, consentements, voyages, dépenses, journal, envies, publications, commentaires, réactions, amis, défis) et toutes tes photos.</p><p class="small" id="ex-st" role="status"></p><button class="btn full" id="ex-ok">Préparer le fichier<i>${SV.down}</i></button>${CLOSE()}`, p => {
   p.querySelector('#ex-ok').onclick = async () => { const st = p.querySelector('#ex-st'), btn = p.querySelector('#ex-ok'); busy(btn, true);
     try { st.textContent = 'Lecture de tes données…'; const data = await rpc('export_my_data'); const zip = new JSZip();
+      // v2.21 : les Messages (partages entre amis) sont dans le même fichier
+      if (typeof window.msgExport === 'function') { const m = await window.msgExport(); if (m && data && !data.messages) data.messages = m; }
       zip.file('eskalys-donnees.json', JSON.stringify(data, null, 2));
       zip.file('LISEZMOI.txt', `Export Eskalys du ${new Date().toLocaleString('fr-FR')}\n\neskalys-donnees.json : toutes tes données, au format JSON.\nphotos/ : tes photos originales telles qu'elles sont stockées.\n\nPour toute question : ${CFG.contactEmail || ''}\n`);
       const files = data.media_files || []; let n = 0;

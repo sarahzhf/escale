@@ -202,10 +202,11 @@ function prepSheet(tid, fresh) {
   }, { nofocus: true });
 }
 const AU_AR = 'Retour <span class="req">*</span>', AU_AS = 'Fin du voyage <i class="opt">facultatif</i>';
-function tripSheet(id) {
-  const t = id ? trip(id) : null; const ow0 = !!(t && (t.ow || t.open)); let ow = ow0;
+function tripSheet(id, pre) {
+  // v2.21 : pre = { pays, onCreate } (« On y va ensemble ? » depuis Messages)
+  const t = id ? trip(id) : null; pre = (!t && pre) || null; const ow0 = !!(t && (t.ow || t.open)); let ow = ow0;
   openPanel(`<h2>${t ? 'Modifier le voyage' : 'Nouveau voyage'}</h2><p class="small">${t ? 'Change les infos de ce carnet.' : 'Un carnet se crée avec des emplacements vides pour tes photos.'} Les champs marqués <span class="req">*</span> sont obligatoires.</p>
-   <label class="fld" data-f="pays"><span>Pays <span class="req">*</span></span><input id="f-pays" autocomplete="off" maxlength="40" placeholder="Tape un pays, ex. Italie" value="${t ? esc(C(t).n) : ''}" required>${paysList()}<em class="ferr"></em></label>
+   <label class="fld" data-f="pays"><span>Pays <span class="req">*</span></span><input id="f-pays" autocomplete="off" maxlength="40" placeholder="Tape un pays, ex. Italie" value="${t ? esc(C(t).n) : pre && pre.pays && COUNTRIES[pre.pays] ? esc(COUNTRIES[pre.pays].n) : ''}" required>${paysList()}<em class="ferr"></em></label>
    <label class="fld" data-f="pays2"><span>Autres pays du voyage <i class="opt">facultatif</i></span><input id="f-pays2" autocomplete="off" maxlength="200" placeholder="Ex. Malaisie, Singapour" value="${t ? esc((t.pays2 || []).map(k => (COUNTRIES[k] || {}).n).filter(Boolean).join(', ')) : ''}"><em class="small">Un voyage en plusieurs étapes : ajoute chaque pays, séparés par des virgules.</em><em class="ferr"></em></label>
    <label class="fld" data-f="ville"><span>Ville ou région <i class="opt">facultatif</i></span><input id="f-ville" maxlength="80" value="${t ? esc(t.ville) : ''}" placeholder="Ex. Pouilles, ou Bari, Lecce, Matera"><em class="small">Plusieurs villes : sépare-les par des virgules, elles apparaîtront sur ta carte. Laisse vide pour un roadtrip.</em></label>
    <div class="seg wide tk-seg" id="f-kind" role="radiogroup" aria-label="Type de trajet"><button type="button" role="radio" data-k="ar" class="${ow0 ? '' : 'on'}" aria-checked="${!ow0}">Aller-retour</button><button type="button" role="radio" data-k="as" class="${ow0 ? 'on' : ''}" aria-checked="${ow0}">Aller simple</button></div>
@@ -245,7 +246,7 @@ function tripSheet(id) {
       const fin = open ? du : au;
       if (t) { Object.assign(t, { pays, pays2, ville, du, au: fin, ow, open, budget: b || 0 }); if (open) t.au = openAu(t); if (t.budgets) { const tot = Object.values(t.budgets).reduce((a, c) => a + c, 0); if (tot !== b) t.budgets = null; } save(); closePanel(); refresh(); toast('Carnet mis à jour'); }
       else { const nt = { id: uid(), pays, pays2, ville, du, au: fin, ow, open, budget: b || 0, cover: null, fav: false, vis: 'prive', lieux: [], todo: [], membres: [], reglements: [], entrees: [{ id: uid(), j: 1, t: 'Premier jour', n: '', photos: [null, null] }], depenses: [] };
-        if (open) nt.au = openAu(nt); S.trips.push(nt); S.envies = S.envies.filter(w => !paysOf(nt).includes(w.pays)); save(); closePanel(); setTimeout(() => { openTrip(nt.id); setTimeout(() => prepSheet(nt.id, true), 420); }, 380); toast('Carnet créé'); }
+        if (open) nt.au = openAu(nt); S.trips.push(nt); S.envies = S.envies.filter(w => !paysOf(nt).includes(w.pays)); save(); closePanel(); if (pre && typeof pre.onCreate === 'function') { try { pre.onCreate(nt); } catch (_) { } } setTimeout(() => { openTrip(nt.id); setTimeout(() => prepSheet(nt.id, true), 420); }, 380); toast('Carnet créé'); }
     };
     const del = p.querySelector('#f-del'); if (del) del.onclick = () => confirmIn(p, 'Supprimer ce carnet, ses dépenses et ses photos ?', () => {
       [t.cover, ...t.entrees.flatMap(e => e.photos), ...(t.tickets || []).filter(x => x.kind === 'doc').map(x => x.p)].forEach(releaseMedia);

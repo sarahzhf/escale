@@ -160,9 +160,9 @@ async function renderFil(more) {
   if (fView === 'recos') return renderRecos();
   try {
     const before = more && FEED.length ? FEED[FEED.length - 1].created_at : null;
-    const q = fQ.trim(), args = { p_scope: fView === 'amis' ? 'friends' : 'discover', p_before: before, p_limit: 15 }; if (q.length >= 2) { args.p_query = q; args.p_codes = countryCodes(q); }
+    const q = fQ.trim(), args = { p_scope: fView === 'amis' ? 'friends' : 'discover', p_before: before, p_limit: 20 }; if (q.length >= 2) { args.p_query = q; args.p_codes = countryCodes(q); }
     const list = await rpc('feed', args);
-    FEED = more ? FEED.concat(list) : list; feedMore = list.length === 15;
+    FEED = more ? FEED.concat(list) : list; feedMore = list.length === 20;
     if (current !== 'fil') return;
     $('feedbox').innerHTML = `<div class="feed">${FEED.map(postCard).join('') || `<div class="emptyfeed">${q.length >= 2 ? `Aucune publication pour « ${esc(q)} ».` : fView === 'amis' ? 'Rien pour l’instant. Ajoute des amis ou publie ton premier souvenir.<br><button class="btn2 g" data-act="findFriends" style="margin-top:12px">' + SV.userPlus + 'Trouver des amis</button>' : 'Aucune publication publique pour le moment.'}</div>`}</div>${feedMore ? '<button class="btn2 wide" data-act="feedMore" style="margin-top:14px">Voir plus</button>' : ''}`;
   } catch (e) { $('feedbox').innerHTML = `<div class="emptyfeed">${isNetwork(e) ? 'Pas de connexion. Le fil revient dès que le réseau est là.' : 'Le fil ne peut pas être chargé pour le moment.'}</div>`; }
@@ -170,7 +170,11 @@ async function renderFil(more) {
 async function renderStories() { try { const fr = (await rpc('my_friends')).filter(f => f.relation === 'friend'); const el = $('stories'); if (!el) return;
   el.innerHTML = `<button class="story" data-act="compose"><span class="addme">${SV.plus}</span><span>Publier</span></button>` + fr.map(f => `<button class="story" data-act="openUser" data-u="${f.id}"><span class="ring">${avatar(f)}</span><span>${first(f.display_name)}</span></button>`).join(''); } catch (e) { } }
 ACT.fview = d => { fView = d.v; renderFil(); };
-ACT.feedMore = () => renderFil(true);
+let feedBusy = false;
+ACT.feedMore = async () => { if (feedBusy) return; feedBusy = true; try { await renderFil(true); } finally { feedBusy = false; } };
+// v2.21.1 : la suite du fil (20 publications à la fois) se charge toute seule en arrivant en bas, sans toucher « Voir plus »
+const feedIO = 'IntersectionObserver' in window ? new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && current === 'fil' && feedMore) ACT.feedMore(); }, { rootMargin: '600px 0px' }) : null;
+{ const _rf = renderFil; renderFil = async (...a) => { const r = await _rf(...a); const m = document.querySelector('#feedbox [data-act="feedMore"]'); if (feedIO && m) feedIO.observe(m); return r; }; }
 ACT.openChals = () => { fView = 'defis'; if (current === 'fil') renderFil(); else go('fil'); };
 ACT.findFriends = () => { pTab = 'amis'; if (current === 'profil') renderProfil(); else go('profil'); };
 
@@ -580,6 +584,8 @@ ACT.notifs = async () => {
 };
 ACT.openNotif = d => { closePanel(); setTimeout(() => { if (d.p) ACT.openPost({ p: d.p }); else if (d.k === 'challenge' || d.k === 'challenge_done') ACT.openChals(); else if (d.k === 'carnet_invite') go('journal'); else if (d.k === 'reco_ask' && d.u) openRecoAsk(d.u); else if ((d.k === 'reco_new' || d.k === 'reco_thanks') && d.u) openRecoFrom(d.u, d.k); else if (d.u) ACT.openUser({ u: d.u }); }, 380); };
 setInterval(() => { if (document.visibilityState === 'visible') updateBadges(true); }, 60000);
+// v2.21.1 : en revenant dans l'appli, les pastilles se mettent à jour tout de suite (les notifications du téléphone, elles, arrivent toujours)
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { updateBadges(true); if (typeof msgBadge === 'function') msgBadge(true); } });
 
 SCREENS.fil = () => renderFil(); SCREENS.profil = () => renderProfil(); SCREENS.ami = () => renderAmi();
 const _refreshUi = refresh;

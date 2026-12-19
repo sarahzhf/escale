@@ -132,7 +132,8 @@
       });
     });
   }
-  setInterval(tick, 1000);
+  // v2.21.1 : le compte à rebours ne tourne que si l'appli est à l'écran (économie de batterie)
+  setInterval(() => { if (document.visibilityState === 'visible') tick(); }, 1000);
 
   /* ---------- coffre à documents ---------- */
   const DOC_CATS = { reservation: 'Réservation', assurance: 'Assurance', identite: 'Identité et visa', transport: 'Transport sur place', autre: 'Autre' };

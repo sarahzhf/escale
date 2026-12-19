@@ -10,10 +10,12 @@
   const isoOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   const parse = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
   const lang = document.documentElement.lang || 'fr';
-  const fmtMonth = new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' });
-  const fmtDay = new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short' });
-  // initiales des jours, du lundi au dimanche, dans la langue de la page (5 janvier 2026 = un lundi)
-  const days = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(lang, { weekday: 'narrow' }).format(new Date(2026, 0, 5 + i)).toUpperCase());
+  // formats de date créés au premier calendrier ouvert seulement (rien de fait au démarrage de l'appli)
+  let F = null;
+  const fmt = () => F || (F = { month: new Intl.DateTimeFormat(lang, { month: 'long', year: 'numeric' }),
+    day: new Intl.DateTimeFormat(lang, { weekday: 'short', day: 'numeric', month: 'short' }),
+    // initiales des jours, du lundi au dimanche (5 janvier 2026 = un lundi)
+    days: (w => Array.from({ length: 7 }, (_, i) => w.format(new Date(2026, 0, 5 + i)).toUpperCase()))(new Intl.DateTimeFormat(lang, { weekday: 'narrow' })) });
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
   window.eskCalendrier = ({ du = '', au = '', single = false, focus = 'du' } = {}) => new Promise(done => {
@@ -33,19 +35,19 @@
       const lead = (m.getDay() + 6) % 7, n = new Date(y, mo + 1, 0).getDate();
       let cells = '<span></span>'.repeat(lead);
       for (let d = 1; d <= n; d++) { const iso = y + '-' + pad(mo + 1) + '-' + pad(d); cells += `<button type="button" class="cal-d" data-d="${iso}">${d}</button>`; }
-      grid += `<section class="cal-m" data-m="${y}-${pad(mo + 1)}"><h3>${cap(fmtMonth.format(m))}</h3><div class="cal-g">${cells}</div></section>`;
+      grid += `<section class="cal-m" data-m="${y}-${pad(mo + 1)}"><h3>${cap(fmt().month.format(m))}</h3><div class="cal-g">${cells}</div></section>`;
     }
     ov.innerHTML = `<div class="cal-sh">
       <div class="cal-top"><b class="cal-t">Choisis tes dates</b><button type="button" class="cal-x" aria-label="Fermer">×</button></div>
       <div class="cal-pills"><button type="button" class="cal-p" data-p="du"><small>Date de départ</small><span class="cal-v" id="cal-vdu"></span></button>${single && step === 'du' ? '' : `<button type="button" class="cal-p" data-p="au"><small>${single ? 'Date de fin' : 'Date de retour'}</small><span class="cal-v" id="cal-vau"></span></button>`}</div>
       <p class="cal-hint" id="cal-hint"></p>
-      <div class="cal-w">${days.map(x => `<span>${x}</span>`).join('')}</div>
+      <div class="cal-w">${fmt().days.map(x => `<span>${x}</span>`).join('')}</div>
       <div class="cal-sc">${grid}</div>
       ${single && step === 'au' ? '<button type="button" class="cal-none">Pas encore de date de fin</button>' : ''}
     </div>`;
     document.body.appendChild(ov);
     const $ = s => ov.querySelector(s);
-    const show = s => s ? cap(fmtDay.format(parse(s))) : '…';
+    const show = s => s ? cap(fmt().day.format(parse(s))) : '…';
     const paint = () => {
       ov.querySelectorAll('.cal-d').forEach(el => { const d = el.dataset.d;
         el.classList.toggle('a', d === a); el.classList.toggle('b', !!b && d === b);

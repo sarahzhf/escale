@@ -326,7 +326,7 @@ ACT.setMfa = async () => { const { data } = await sb.auth.mfa.listFactors(); con
   }); };
 ACT.exportData = () => openPanel(`<h2>Download my data</h2><p class="small" style="line-height:1.55">You get a ZIP file with all your data in JSON format (account, profile, consents, trips, expenses, journal, wishes, posts, comments, reactions, friends, challenges) and all your photos.</p><p class="small" id="ex-st" role="status"></p><button class="btn full" id="ex-ok">Prepare the file<i>${SV.down}</i></button>${CLOSE()}`, p => {
   p.querySelector('#ex-ok').onclick = async () => { const st = p.querySelector('#ex-st'), btn = p.querySelector('#ex-ok'); busy(btn, true);
-    try { st.textContent = 'Reading your data…'; const data = await rpc('export_my_data'); const zip = new JSZip();
+    try { st.textContent = 'Reading your data…'; const data = await rpc('export_my_data'); await loadScript('vendor/jszip.min.js'); const zip = new JSZip();
       // v2.21 : les Messages (partages entre amis) sont dans le même fichier
       if (typeof window.msgExport === 'function') { const m = await window.msgExport(); if (m && data && !data.messages) data.messages = m; }
       zip.file('eskalys-donnees.json', JSON.stringify(data, null, 2));

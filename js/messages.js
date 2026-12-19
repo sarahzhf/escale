@@ -96,7 +96,8 @@
       <div class="ms-feed" id="msFeed" aria-live="polite"><div class="skel" role="status" aria-label="Chargement"></div></div>
       <div class="ms-bar"><button class="ms-share" data-act="msgShare">${IC.plus}Partager</button>${QUICK.map(e => `<button class="ms-q" data-act="msgQuick" data-e="${e}" aria-label="Envoyer ${e}">${e}</button>`).join('')}</div>`;
     await loadThread(true);
-    MV.timer = setInterval(() => { if (document.visibilityState === 'visible' && MV && MV.view === 'thread') loadThread(false); }, 15000);
+    // v2.21.1 : toutes les 15 s quand la conversation bouge, puis toutes les 45 s si rien de nouveau depuis 2 minutes
+    MV.calm = 0; MV.timer = setInterval(() => { if (document.visibilityState !== 'visible' || !MV || MV.view !== 'thread') return; MV.calm = (MV.calm || 0) + 1; if (MV.calm > 8 && MV.calm % 3) return; loadThread(false); }, 15000);
   }
   ACT.msgBack = () => { if (!MV) return; MV.view = 'list'; renderList(true); };
   ACT.msgProfile = () => { const u = MV && MV.other; closeMsgs(); setTimeout(() => ACT.openUser({ u }), 280); };
@@ -106,7 +107,7 @@
     let L; try { L = await rpc('share_thread', { p_with: uid, p_before: null, p_limit: 60 }); }
     catch (e) { if (scroll) f.innerHTML = `<p class="ms-empty">${isNetwork(e) ? 'Pas de connexion.' : 'Cette conversation ne peut pas être chargée.'}</p>`; return; }
     if (!MV || MV.other !== uid) return;
-    const key = JSON.stringify(L.map(x => [x.id, x.answer, x.reaction])); if (!scroll && key === MV.key) return; MV.key = key; MV.items = L;
+    const key = JSON.stringify(L.map(x => [x.id, x.answer, x.reaction])); if (!scroll && key === MV.key) return; MV.key = key; MV.items = L; MV.calm = 0;
     const nearEnd = f.scrollHeight - f.scrollTop - f.clientHeight < 80;
     const rows = L.slice().reverse(); let html = '', lastDay = '';
     rows.forEach(s => { const day = dayLabel(s.created_at); if (day !== lastDay) { html += `<p class="ms-day">${esc(day)}</p>`; lastDay = day; } html += itemHTML(s); });

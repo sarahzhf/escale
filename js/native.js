@@ -141,7 +141,7 @@
       if (!force) { try { const t = +localStorage.getItem(LATER) || 0; if (Date.now() - t < 3 * 864e5) return; } catch (_) { } }
       if (document.getElementById('maj-ov')) return;
       const ov = document.createElement('div'); ov.id = 'maj-ov'; ov.className = 'maj-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
-      ov.innerHTML = `<div class="maj-sh"><img src="icons/logo.svg" alt="" width="44" height="44"><h2>Une nouvelle version d'Eskalys est disponible</h2>
+      ov.innerHTML = `<div class="maj-sh"><img class="maj-ic" src="icons/app-icon-192.png" alt="" width="64" height="64"><h2>Une nouvelle version d'Eskalys est disponible</h2>
         <p>${force ? "Mets l'appli à jour pour continuer à l'utiliser." : "Mets l'appli à jour pour profiter des dernières améliorations et corrections."}</p>
         <button type="button" class="maj-ok">Mettre à jour</button>${force ? '' : '<button type="button" class="maj-later">Plus tard</button>'}</div>`;
       document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('on'));

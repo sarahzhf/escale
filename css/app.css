@@ -3694,3 +3694,4 @@ html[data-theme="dark"] .nskel span,html[data-theme="dark"] .nskel i{background:
 .maj-ok{width:100%;border:0;border-radius:30px;background:var(--green);color:#fff;font:inherit;font-weight:600;padding:15px}
 .maj-later{width:100%;border:0;background:none;color:var(--muted);font:inherit;font-weight:600;padding:14px 0 2px}
 html[data-theme="dark"] .maj-sh{background:#161616}html[data-theme="dark"] .maj-sh h2{color:#E8ECE9}
+.maj-ic{display:block;margin:0 auto;width:64px;height:64px;border-radius:15px;box-shadow:0 6px 16px rgba(0,0,0,.18)}

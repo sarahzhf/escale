@@ -29,9 +29,9 @@ const dFR = s => { if (!s) return ''; const [y, m, d] = s.split('-'); return `${
 const dLong = s => new Date(s + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const expFile = (D, ext) => `Eskalys - Expenses ${D.nom.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w -]/g, '').trim()} ${D.du ? D.du.slice(0, 7) : ''}.${ext}`.replace(/\s+/g, ' ');
 
-async function expLogoPNG() { try { const svg = await (await fetch('icons/logo.svg')).text(); const im = new Image(); const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
-    await new Promise((ok, ko) => { im.onload = ok; im.onerror = ko; im.src = url; }); const c = document.createElement('canvas'); c.width = 160; c.height = Math.round(160 * (im.height / im.width || 1));
-    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); return { data: c.toDataURL('image/png'), r: c.height / c.width }; } catch (_) { return null; } }
+async function expLogoPNG() { try { // icône en cuir de l'appli, en tête des PDF
+    const b = await (await fetch('icons/app-icon-192.png')).blob(); const data = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(b); });
+    return { data, r: 1 }; } catch (_) { return null; } }
 
 /* ---------- PDF : relevé de dépenses ---------- */
 async function expPDF(t) {

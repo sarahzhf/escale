@@ -26,9 +26,16 @@
     try { K.setScroll && K.setScroll({ isDisabled: true }); } catch (_) {}
     const reveal = () => { const el = document.activeElement; if (!el || el === document.body) return;
       try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { el.scrollIntoView(); } window.scrollTo(0, 0); };
-    K.addListener('keyboardWillShow', i => { root.style.setProperty('--kb', Math.round(i.keyboardHeight || 0) + 'px'); document.body.classList.add('kb-open'); setTimeout(reveal, 300); });
-    K.addListener('keyboardDidShow', () => { window.scrollTo(0, 0); reveal(); });
-    K.addListener('keyboardWillHide', () => { root.style.setProperty('--kb', '0px'); document.body.classList.remove('kb-open'); window.scrollTo(0, 0); });
+    // v2.21.1 : sur Android, le téléphone réduit déjà lui-même la page quand le clavier s'ouvre. On ne réserve donc
+    // que la partie du clavier qui dépasse encore (sinon la place est comptée deux fois et l'écran devient vide).
+    // Sur iPhone la page ne se réduit jamais (resize: none) : rien ne change, on réserve toute la hauteur du clavier.
+    let h0 = window.innerHeight, kbH = 0, open = false;
+    const apply = () => { if (!open) return; const shrunk = Math.max(0, h0 - window.innerHeight);
+      root.style.setProperty('--kb', Math.max(0, Math.round(kbH - shrunk)) + 'px'); };
+    window.addEventListener('resize', () => { if (!open) h0 = window.innerHeight; else apply(); });
+    K.addListener('keyboardWillShow', i => { kbH = i.keyboardHeight || 0; open = true; apply(); document.body.classList.add('kb-open'); setTimeout(() => { apply(); reveal(); }, 300); });
+    K.addListener('keyboardDidShow', i => { if (i && i.keyboardHeight) kbH = i.keyboardHeight; apply(); window.scrollTo(0, 0); reveal(); });
+    K.addListener('keyboardWillHide', () => { open = false; kbH = 0; root.style.setProperty('--kb', '0px'); document.body.classList.remove('kb-open'); window.scrollTo(0, 0); });
   })();
 
   const toB64 = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = ko; r.readAsDataURL(blob); });

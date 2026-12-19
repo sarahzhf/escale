@@ -4691,5 +4691,12 @@
  "a partagé quelque chose avec toi": "shared something with you",
  "Messages": "Messages",
  "Nouveau partage": "New share",
- "Non lu": "Unread"
+ "Non lu": "Unread",
+ "Choisis tes dates": "Choose your dates",
+ "Touche le jour du départ": "Tap your departure day",
+ "Touche le jour du retour": "Tap your return day",
+ "Touche le jour de fin": "Tap your end day",
+ "Pas encore de date de fin": "No end date yet",
+ "Date de départ": "Departure date",
+ "Date de retour": "Return date"
 }

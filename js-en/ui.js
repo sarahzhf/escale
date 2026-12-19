@@ -221,6 +221,8 @@ function tripSheet(id, pre) {
     combo(p.querySelector('#f-ville'), () => ccs().flatMap(c => cityItems(c)()), { multi: true, remote: q => cityRemote(q, ccs()) });
     p.querySelectorAll('.fld input').forEach(i => i.addEventListener('input', () => { const f = i.closest('.fld'); f.classList.remove('bad'); const e = f.querySelector('.ferr'); if (e) e.textContent = ''; }));
     const kind = p.querySelector('#f-kind'), auI = p.querySelector('#f-au');
+    // v2.21.1 : un seul calendrier pour le départ puis le retour, sans « OK » entre les deux
+    if (window.eskDates) window.eskDates(p.querySelector('#f-du'), auI, () => ow);
     kind.querySelectorAll('button').forEach(b => b.onclick = () => {
       ow = b.dataset.k === 'as'; kind.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
       p.querySelector('#f-au-l').innerHTML = ow ? AU_AS : AU_AR; auI.required = !ow; p.querySelector('#f-as-note').hidden = !ow;

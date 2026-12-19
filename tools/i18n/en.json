@@ -4711,5 +4711,7 @@
  "Une nouvelle version d'Eskalys est disponible": "A new version of Eskalys is available",
  "Mets l'appli à jour pour continuer à l'utiliser.": "Update the app to keep using it.",
  "Mets l'appli à jour pour profiter des dernières améliorations et corrections.": "Update the app to get the latest improvements and fixes.",
- "Mettre à jour": "Update"
+ "Mettre à jour": "Update",
+ "JJ/MM/AAAA": "DD/MM/YYYY",
+ "Ouvrir le calendrier": "Open the calendar"
 }

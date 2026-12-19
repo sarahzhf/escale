@@ -118,7 +118,7 @@
   if (APP && window.ESK_PLATFORM === 'android') APP.addListener('backButton', () => {
     const pan = document.getElementById('panel');
     const ouvert = (pan && pan.classList.contains('open')) || (typeof BK !== 'undefined' && BK)
-      || (typeof current !== 'undefined' && current !== 'home') || (typeof NAV !== 'undefined' && NAV.length);
+      || (typeof current !== 'undefined' && current !== 'home') || (typeof NAV !== 'undefined' && NAV.length) || (typeof topOverlay === 'function' && topOverlay());
     if (ouvert && !document.body.classList.contains('gated')) history.back(); else APP.minimizeApp();
   });
 

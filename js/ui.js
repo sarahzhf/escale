@@ -210,7 +210,7 @@ function tripSheet(id, pre) {
    <label class="fld" data-f="pays2"><span>Autres pays du voyage <i class="opt">facultatif</i></span><input id="f-pays2" autocomplete="off" maxlength="200" placeholder="Ex. Malaisie, Singapour" value="${t ? esc((t.pays2 || []).map(k => (COUNTRIES[k] || {}).n).filter(Boolean).join(', ')) : ''}"><em class="small">Un voyage en plusieurs étapes : ajoute chaque pays, séparés par des virgules.</em><em class="ferr"></em></label>
    <label class="fld" data-f="ville"><span>Ville ou région <i class="opt">facultatif</i></span><input id="f-ville" maxlength="80" value="${t ? esc(t.ville) : ''}" placeholder="Ex. Pouilles, ou Bari, Lecce, Matera"><em class="small">Plusieurs villes : sépare-les par des virgules, elles apparaîtront sur ta carte. Laisse vide pour un roadtrip.</em></label>
    <div class="seg wide tk-seg" id="f-kind" role="radiogroup" aria-label="Type de trajet"><button type="button" role="radio" data-k="ar" class="${ow0 ? '' : 'on'}" aria-checked="${!ow0}">Aller-retour</button><button type="button" role="radio" data-k="as" class="${ow0 ? 'on' : ''}" aria-checked="${ow0}">Aller simple</button></div>
-   <div class="two"><label class="fld" data-f="du"><span>Départ <span class="req">*</span></span><input id="f-du" type="date" required value="${t ? t.du : addDays(TODAY, 30)}"><em class="ferr"></em></label><label class="fld" data-f="au"><span id="f-au-l">${ow0 ? AU_AS : AU_AR}</span><input id="f-au" type="date" ${ow0 ? '' : 'required'} value="${t ? (t.open ? '' : t.au) : addDays(TODAY, 36)}"><em class="ferr"></em></label></div>
+   <div class="two"><label class="fld" data-f="du"><span>Départ <span class="req">*</span></span><input id="f-du" type="date" required value="${t ? t.du : ''}"><em class="ferr"></em></label><label class="fld" data-f="au"><span id="f-au-l">${ow0 ? AU_AS : AU_AR}</span><input id="f-au" type="date" ${ow0 ? '' : 'required'} value="${t ? (t.open ? '' : t.au) : ''}"><em class="ferr"></em></label></div>
    <p class="small tk-note" id="f-as-note" ${ow0 ? '' : 'hidden'}>Pas encore de date de fin ? Laisse vide : ton carnet reste ouvert jour après jour, et tu ajouteras la fin quand tu la connaîtras.</p>
    <label class="fld" data-f="bud"><span>Budget total (${curSym(dispCur())}) <i class="opt">facultatif</i></span><input id="f-bud" type="number" inputmode="numeric" min="0" max="100000000" placeholder="Pas de budget fixé" value="${t && t.budget > 0 ? toCur(t.budget) : ''}"><em class="small">Laisse vide si tu ne veux pas suivre de budget, tu pourras l’ajouter plus tard.</em><em class="ferr"></em></label>
    <button class="btn full" id="f-ok">${t ? 'Enregistrer' : 'Créer le carnet'}<i>${SV.arrow}</i></button>
@@ -227,7 +227,7 @@ function tripSheet(id, pre) {
       ow = b.dataset.k === 'as'; kind.querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); });
       p.querySelector('#f-au-l').innerHTML = ow ? AU_AS : AU_AR; auI.required = !ow; p.querySelector('#f-as-note').hidden = !ow;
       const f = auI.closest('.fld'); f.classList.remove('bad'); f.querySelector('.ferr').textContent = '';
-      if (!ow && !auI.value) { const du = p.querySelector('#f-du').value; auI.value = addDays(du || TODAY, 6); }
+      if (auI._txt && !auI.value) auI._txt.value = ''; // v2.21.3 : plus de date de retour mise d'office
     });
     p.querySelector('#f-ok').onclick = () => {
       p.querySelectorAll('.fld.bad').forEach(f => { f.classList.remove('bad'); f.querySelector('.ferr').textContent = ''; });
@@ -936,7 +936,19 @@ function goBack() { backAt = Date.now();
   let to = null; while (NAV.length) { const x = NAV.pop(); if (x && x !== current && $('s-' + x)) { to = x; break; } }
   go(to || PARENT[current] || 'home', 'back');
 }
+/* v2.21.3 : fenêtres plein écran (calendrier, conversation, story, carte postale, dossier, trajet, nouvelle version).
+   Le retour (bouton d'Android, geste) ferme d'abord celle du dessus, au lieu de changer d'écran derrière elle
+   (avant, on se retrouvait sur l'accueil avec la fenêtre encore ouverte ou perdue). */
+const OVERLAYS = [['.cal-ov.on', '.cal-x'], ['#maj-ov.on', '.maj-later'], ['#stEd', '[data-act="storyEdClose"]'], ['#stView', '[data-act="storyClose"]'],
+  ['#pcView', '.dos-back, [data-act="carteClose"]'], ['#itp', '#itp-back'], ['#msgView.on', '.ms-back']];
+function topOverlay() {
+  for (const [sel, btn] of OVERLAYS) { const el = document.querySelector(sel);
+    if (!el || el.hidden || (el.id && !el.classList.contains('on') && sel !== '#pcView')) continue;
+    const b = [...el.querySelectorAll(btn)].find(x => x.offsetParent !== null); if (b) return b; }
+  return null;
+}
 addEventListener('popstate', () => { try { history.pushState({ esk: 1 }, ''); } catch (_) { } if (document.body.classList.contains('gated') || Date.now() - backAt < 600) return; const pan = $('panel');
+  const ov = topOverlay(); if (ov) { backAt = Date.now(); ov.click(); return; }
   if (pan && pan.classList.contains('open')) { closePanel(); } else if (typeof BK !== 'undefined' && BK && typeof closeBook === 'function') closeBook(); else if (current !== 'home' || NAV.length) goBack(); });
 try { if (!history.state || !history.state.esk) history.pushState({ esk: 1 }, ''); } catch (_) { }
 const SCREENS = { home: renderHome, journal: renderJournal, carte: renderCarte, carnets: renderCards, depenses: () => renderDepenses() };

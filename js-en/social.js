@@ -268,7 +268,8 @@ onPhoto = async (target, path) => {
 let pTab = 'posts', amiId = null, aTab = 'posts', PROF = null;
 async function profileHTML(id) {
   const me = id === ME.id, tab = me ? pTab : aTab;
-  const pr = await rpc('get_profile', { p_user: id });
+  // v2.21.1 : nombre total de voyages et de pays, même si les albums sont privés (seulement les deux nombres)
+  const [pr, tot] = await Promise.all([rpc('get_profile', { p_user: id }), me ? null : rpc('profile_totals', { p_user: id }).catch(() => null)]);
   if (!pr) return `<div class="navrow"><button class="iconbtn" data-act="back" aria-label="Back">${SV.back}</button></div><div class="emptyfeed" style="margin-top:40px">This profile isn’t available.</div>`;
   PROF = pr;
   let body = '';
@@ -290,7 +291,7 @@ async function profileHTML(id) {
      <div class="tb2">${me ? '<span></span>' : `<button data-act="back" aria-label="Back">${SV.back}</button>`}${me ? `<button data-act="profile" aria-label="Settings">${SV.menu}</button>` : `<button data-act="userMenu" data-u="${id}" aria-label="Options">${SV.dots}</button>`}</div></div>
    <div class="pmain"><div class="prow"><div class="avw">${avatar(pr, 'lg')}${me ? `<button class="camb" data-photo="me|avatar" aria-label="Change the profile photo">${SV.cam}</button>` : ''}</div><div class="btns">${actions}</div></div>
      <h1 class="pname">${esc(pr.display_name)}</h1><p class="phandle">@${esc(pr.handle)}</p>${pr.bio ? `<p class="pbio">${esc(pr.bio)}</p>` : ''}
-     <div class="pstats num"><button data-act="${me ? 'ptab' : 'atab'}" data-v="albums" data-scroll="1"><b>${me ? S.trips.length : pr.albums}</b><span>${me ? 'Trips' : 'Albums'}</span></button><button data-act="paysList" data-u="${id}"><b>${me ? new Set(S.trips.flatMap(paysOf)).size : pr.countries}</b><span>Country</span></button>${me ? `<button data-act="ptab" data-v="amis" data-scroll="1"><b>${pr.friends}</b><span>Friends</span></button>` : `<div class="stat"><b>${pr.friends}</b><span>Friends</span></div>`}<button data-act="${me ? 'ptab' : 'atab'}" data-v="posts" data-scroll="1"><b>${pr.posts}</b><span>Posts</span></button></div>
+     <div class="pstats num"><button data-act="${me ? 'ptab' : 'atab'}" data-v="albums" data-scroll="1"><b>${me ? S.trips.length : tot && tot.voyages != null ? tot.voyages : pr.albums}</b><span>${me || (tot && tot.voyages != null) ? 'Trips' : 'Albums'}</span></button><button data-act="paysList" data-u="${id}"><b>${me ? new Set(S.trips.flatMap(paysOf)).size : tot && tot.pays != null ? tot.pays : pr.countries}</b><span>Country</span></button>${me ? `<button data-act="ptab" data-v="amis" data-scroll="1"><b>${pr.friends}</b><span>Friends</span></button>` : `<div class="stat"><b>${pr.friends}</b><span>Friends</span></div>`}<button data-act="${me ? 'ptab' : 'atab'}" data-v="posts" data-scroll="1"><b>${pr.posts}</b><span>Posts</span></button></div>
      <div class="ptabs">${(me ? [['posts', 'Posts'], ['albums', 'Albums'], ['amis', 'Friends'], ['saved', 'Saved']] : [['posts', 'Posts'], ['albums', 'Albums']]).map(([k, l]) => `<button data-act="${me ? 'ptab' : 'atab'}" data-v="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
      ${body}
      ${!me && rel !== 'friend' ? `<p class="demo-note">You only see what ${first(pr.display_name)} shares publicly. Once you’re friends, you’ll also see what they keep for their friends.</p>` : ''}</div>`;
@@ -531,10 +532,10 @@ async function updateBadges(force) {
 /* v2.21.1 : notifications rangées par catégorie, ouverture immédiate.
    La fenêtre s'ouvre tout de suite (avec la dernière liste connue, ou des lignes d'attente), puis se met à jour.
    Les notifications identiques (même personne, même type, même publication) sont regroupées. */
-const NCAT = [['tout', 'All'], ['amis', 'Friends', ['friend_request', 'friend_accept', 'referral']], ['reac', 'Reactions', ['reaction', 'comment', 'story_reaction']],
-  ['defis', 'Challenges', ['challenge', 'challenge_done']], ['msg', 'Messages', ['share', 'postcard']], ['carnets', 'Journals and places', ['carnet_invite', 'reco_ask', 'reco_new', 'reco_thanks']]];
-const nCatOf = k => (NCAT.find(c => c[2] && c[2].includes(k)) || ['autre'])[0];
-let nCache = null, nCacheAt = 0, nLoading = null, nCat = 'tout';
+// v2.21.1 : deux onglets seulement. « Demandes » : ce qui attend une réponse ; « Général » : tout le reste.
+const NCAT = [['gen', 'General'], ['dem', 'Requests', ['friend_request', 'carnet_invite', 'reco_ask']]];
+const nCatOf = k => NCAT[1][2].includes(k) ? 'dem' : 'gen';
+let nCache = null, nCacheAt = 0, nLoading = null, nCat = 'gen';
 function loadNotifs(force) {
   if (!force && nCache && Date.now() - nCacheAt < 30000) return Promise.resolve(nCache);
   if (nLoading) return nLoading;
@@ -552,13 +553,11 @@ function groupNotifs(list) {
   return out;
 }
 function notifsHTML(list) {
-  const items = groupNotifs(list), counts = {};
-  items.forEach(n => { const c = nCatOf(n.kind); counts[c] = (counts[c] || 0) + 1; });
-  if (nCat !== 'tout' && !counts[nCat]) nCat = 'tout';
-  const unread = c => items.filter(n => !n.read && (c === 'tout' || nCatOf(n.kind) === c)).length;
-  const chips = items.length ? `<div class="ncats" role="tablist">${NCAT.filter(c => c[0] === 'tout' || counts[c[0]]).map(c => { const u = unread(c[0]);
+  const items = groupNotifs(list);
+  const unread = c => items.filter(n => !n.read && nCatOf(n.kind) === c).length;
+  const chips = items.length ? `<div class="ncats" role="tablist">${NCAT.map(c => { const u = unread(c[0]);
     return `<button type="button" role="tab" class="ncat ${nCat === c[0] ? 'on' : ''}" data-act="nCat" data-ncat="${c[0]}" aria-selected="${nCat === c[0]}">${c[1]}${u ? `<i>${u}</i>` : ''}</button>`; }).join('')}</div>` : '';
-  const shown = items.filter(n => nCat === 'tout' || nCatOf(n.kind) === nCat);
+  const shown = items.filter(n => nCatOf(n.kind) === nCat);
   const day = 864e5, now = Date.now();
   const when = iso => { const t = now - new Date(iso); return t < day ? 'Today' : t < 7 * day ? 'This week' : 'Earlier'; };
   let last = '', rows = '';
@@ -566,9 +565,9 @@ function notifsHTML(list) {
     const h = when(n.created_at); if (h !== last) { rows += `<h3 class="nday">${h}</h3>`; last = h; }
     rows += `<button class="frow nrow ${n.read ? '' : 'unread'}" data-act="openNotif" data-k="${n.kind}" data-u="${n.actor ? n.actor.id : ''}" data-p="${n.post_id || ''}">${avatar(n.actor || {})}<span class="m"><b>${esc(n.actor ? n.actor.display_name : 'A member')}</b><span>${NK[n.kind] || 'has news for you'}${n.nb > 1 ? ` <em class="nnb">×${n.nb}</em>` : ''}, ${ago(n.created_at)}</span></span></button>`;
   }
-  return chips + `<div class="flist">${rows || '<p class="small">Nothing new right now.</p>'}</div>`;
+  return chips + `<div class="flist">${rows || `<p class="small">${nCat === 'dem' ? 'No pending requests.' : 'Nothing new right now.'}</p>`}</div>`;
 }
-ACT.nCat = d => { nCat = d.ncat || 'tout'; const b = document.querySelector('#panel #nbox'); if (b && nCache) b.innerHTML = notifsHTML(nCache); };
+ACT.nCat = d => { nCat = d.ncat || 'gen'; const b = document.querySelector('#panel #nbox'); if (b && nCache) b.innerHTML = notifsHTML(nCache); };
 ACT.notifs = async () => {
   const skel = '<div class="flist">' + '<div class="frow nskel"><span></span><i></i></div>'.repeat(5) + '</div>';
   openPanel(`<h2>Notifications</h2><div id="nbox">${nCache ? notifsHTML(nCache) : skel}</div>${CLOSE('Close')}`, null, { nofocus: true });

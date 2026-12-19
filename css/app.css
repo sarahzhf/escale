@@ -3683,3 +3683,4 @@ html[data-theme="dark"] .cal-x{background:#262626}
 html[data-theme="dark"] .ncat{background:#161616;color:#E8ECE9;border-color:#2a2a2a}
 html[data-theme="dark"] .ncat.on{background:var(--green);color:#fff}
 html[data-theme="dark"] .nskel span,html[data-theme="dark"] .nskel i{background:#262626}
+.ncats .ncat{flex:1;justify-content:center}

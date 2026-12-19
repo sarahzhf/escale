@@ -222,7 +222,13 @@ async function afterLogin(skipMfa) {
   if (!SETTINGS.onboarding_done) return onboarding(0);
   hideGate(); started = true; go(current && $('s-' + current) && current !== 'carnet' ? current : 'home'); updateBadges(true);
 }
-async function logout(scope) { try { await sb.auth.signOut(scope ? { scope } : undefined); } catch (_) { } wipeLocal(); location.replace(location.pathname); }
+// v2.21.1 : après la déconnexion, l'appli revient directement sur « Se connecter », sans rejouer l'animation d'ouverture
+// (sur Android, l'animation donnait l'impression que l'appli s'était fermée). La déconnexion n'attend pas plus de 4 s le réseau.
+async function logout(scope) {
+  try { await Promise.race([sb.auth.signOut(scope ? { scope } : undefined), new Promise(r => setTimeout(r, 4000))]); } catch (_) { }
+  wipeLocal(); try { sessionStorage.setItem('eskalys:quiet', '1'); sessionStorage.setItem('eskalys:bye', '1'); } catch (_) { }
+  location.replace(location.pathname || '/');
+}
 sb.auth.onAuthStateChange((ev, session) => {
   if (ev === 'PASSWORD_RECOVERY') { setTimeout(newPasswordForm, 0); }
   if (ev === 'SIGNED_OUT' && started) { wipeLocal(); location.replace(location.pathname); }
@@ -389,5 +395,6 @@ ACT.deleteAccount = () => { const hasPw = (ME.app_metadata && (ME.app_metadata.p
   if (isReset && session) return newPasswordForm();
   if (INV_TOKEN) return guestBoot();
   if (session) { if (new URLSearchParams(location.search).has('code')) history.replaceState(null, '', location.pathname); await afterLogin(); if (q.has('confirmed') && typeof toast === 'function') setTimeout(() => toast('Compte confirmé, bienvenue sur Eskalys'), 600); }
-  else welcome();
+  else { let bye = false; try { bye = sessionStorage.getItem('eskalys:bye') === '1'; sessionStorage.removeItem('eskalys:bye'); } catch (_) { }
+    if (bye) { loginForm(); if (typeof toast === 'function') setTimeout(() => toast('Tu es déconnecté·e. À bientôt !'), 400); } else welcome(); }
 })();

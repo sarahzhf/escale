@@ -523,13 +523,62 @@ async function updateBadges(force) {
   if (!ME || (!force && Date.now() - lastBadge < 20000)) return; lastBadge = Date.now();
   try { const [n, c] = await Promise.all([sb.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null), sb.from('challenges').select('id', { count: 'exact', head: true }).eq('to_id', ME.id).eq('status', 'open').gt('due_at', new Date().toISOString())]);
     const nb = $('notifBadge'); if (nb) { nb.hidden = !n.count; nb.textContent = n.count > 9 ? '9+' : n.count; }
+    if (n.count && typeof loadNotifs === 'function' && Date.now() - nCacheAt > 120000) loadNotifs(true).catch(() => {});
     const cb = $('chalBadge'); if (cb) { cb.hidden = !c.count; cb.textContent = c.count; }
     document.querySelector('nav [data-go=fil]')?.classList.toggle('dot', !!(n.count || c.count));
   } catch (e) { }
 }
-ACT.notifs = async () => { const list = await rpc('my_notifications', { p_limit: 50 });
-  openPanel(`<h2>Notifications</h2><div class="flist">${list.map(n => `<button class="frow nrow ${n.read ? '' : 'unread'}" data-act="openNotif" data-k="${n.kind}" data-u="${n.actor ? n.actor.id : ''}" data-p="${n.post_id || ''}">${avatar(n.actor || {})}<span class="m"><b>${esc(n.actor ? n.actor.display_name : 'A member')}</b><span>${NK[n.kind]}, ${ago(n.created_at)}</span></span></button>`).join('') || '<p class="small">Nothing new right now.</p>'}</div>${CLOSE('Close')}`, null, { nofocus: true });
-  if (list.some(n => !n.read)) { await sb.from('notifications').update({ read_at: new Date().toISOString() }).is('read_at', null); lastBadge = 0; updateBadges(true); } };
+/* v2.21.1 : notifications rangées par catégorie, ouverture immédiate.
+   La fenêtre s'ouvre tout de suite (avec la dernière liste connue, ou des lignes d'attente), puis se met à jour.
+   Les notifications identiques (même personne, même type, même publication) sont regroupées. */
+const NCAT = [['tout', 'All'], ['amis', 'Friends', ['friend_request', 'friend_accept', 'referral']], ['reac', 'Reactions', ['reaction', 'comment', 'story_reaction']],
+  ['defis', 'Challenges', ['challenge', 'challenge_done']], ['msg', 'Messages', ['share', 'postcard']], ['carnets', 'Journals and places', ['carnet_invite', 'reco_ask', 'reco_new', 'reco_thanks']]];
+const nCatOf = k => (NCAT.find(c => c[2] && c[2].includes(k)) || ['autre'])[0];
+let nCache = null, nCacheAt = 0, nLoading = null, nCat = 'tout';
+function loadNotifs(force) {
+  if (!force && nCache && Date.now() - nCacheAt < 30000) return Promise.resolve(nCache);
+  if (nLoading) return nLoading;
+  nLoading = rpc('my_notifications', { p_limit: 60 }).then(l => { nCache = l || []; nCacheAt = Date.now(); return nCache; }).finally(() => { nLoading = null; });
+  return nLoading;
+}
+function groupNotifs(list) {
+  const out = [], seen = new Map();
+  for (const n of list) {
+    const key = n.kind + '|' + (n.actor ? n.actor.id : '') + '|' + (n.post_id || '');
+    const g = seen.get(key);
+    if (g) { g.nb++; if (!n.read) g.read = false; continue; }
+    const x = Object.assign({}, n, { nb: 1 }); seen.set(key, x); out.push(x);
+  }
+  return out;
+}
+function notifsHTML(list) {
+  const items = groupNotifs(list), counts = {};
+  items.forEach(n => { const c = nCatOf(n.kind); counts[c] = (counts[c] || 0) + 1; });
+  if (nCat !== 'tout' && !counts[nCat]) nCat = 'tout';
+  const unread = c => items.filter(n => !n.read && (c === 'tout' || nCatOf(n.kind) === c)).length;
+  const chips = items.length ? `<div class="ncats" role="tablist">${NCAT.filter(c => c[0] === 'tout' || counts[c[0]]).map(c => { const u = unread(c[0]);
+    return `<button type="button" role="tab" class="ncat ${nCat === c[0] ? 'on' : ''}" data-act="nCat" data-ncat="${c[0]}" aria-selected="${nCat === c[0]}">${c[1]}${u ? `<i>${u}</i>` : ''}</button>`; }).join('')}</div>` : '';
+  const shown = items.filter(n => nCat === 'tout' || nCatOf(n.kind) === nCat);
+  const day = 864e5, now = Date.now();
+  const when = iso => { const t = now - new Date(iso); return t < day ? 'Today' : t < 7 * day ? 'This week' : 'Earlier'; };
+  let last = '', rows = '';
+  for (const n of shown) {
+    const h = when(n.created_at); if (h !== last) { rows += `<h3 class="nday">${h}</h3>`; last = h; }
+    rows += `<button class="frow nrow ${n.read ? '' : 'unread'}" data-act="openNotif" data-k="${n.kind}" data-u="${n.actor ? n.actor.id : ''}" data-p="${n.post_id || ''}">${avatar(n.actor || {})}<span class="m"><b>${esc(n.actor ? n.actor.display_name : 'A member')}</b><span>${NK[n.kind] || 'has news for you'}${n.nb > 1 ? ` <em class="nnb">×${n.nb}</em>` : ''}, ${ago(n.created_at)}</span></span></button>`;
+  }
+  return chips + `<div class="flist">${rows || '<p class="small">Nothing new right now.</p>'}</div>`;
+}
+ACT.nCat = d => { nCat = d.ncat || 'tout'; const b = document.querySelector('#panel #nbox'); if (b && nCache) b.innerHTML = notifsHTML(nCache); };
+ACT.notifs = async () => {
+  const skel = '<div class="flist">' + '<div class="frow nskel"><span></span><i></i></div>'.repeat(5) + '</div>';
+  openPanel(`<h2>Notifications</h2><div id="nbox">${nCache ? notifsHTML(nCache) : skel}</div>${CLOSE('Close')}`, null, { nofocus: true });
+  let list; try { list = await loadNotifs(true); } catch (e) { list = nCache || []; }
+  const box = document.querySelector('#panel.open #nbox') || document.querySelector('#panel #nbox'); if (box) box.innerHTML = notifsHTML(list);
+  if (list.some(n => !n.read)) {
+    // marquées comme lues sans faire attendre l'affichage
+    sb.from('notifications').update({ read_at: new Date().toISOString() }).is('read_at', null).then(() => { list.forEach(n => { n.read = true; }); lastBadge = 0; updateBadges(true); });
+  }
+};
 ACT.openNotif = d => { closePanel(); setTimeout(() => { if (d.p) ACT.openPost({ p: d.p }); else if (d.k === 'challenge' || d.k === 'challenge_done') ACT.openChals(); else if (d.k === 'carnet_invite') go('journal'); else if (d.k === 'reco_ask' && d.u) openRecoAsk(d.u); else if ((d.k === 'reco_new' || d.k === 'reco_thanks') && d.u) openRecoFrom(d.u, d.k); else if (d.u) ACT.openUser({ u: d.u }); }, 380); };
 setInterval(() => { if (document.visibilityState === 'visible') updateBadges(true); }, 60000);
 

@@ -125,4 +125,31 @@
   // barre d'état et écran de démarrage
   try { const SB = P('StatusBar'); if (SB) { SB.setOverlaysWebView({ overlay: true }); SB.setStyle({ style: document.documentElement.classList.contains('dark') ? 'DARK' : 'LIGHT' }); } } catch (_) { }
   window.addEventListener('load', () => { try { const S = P('SplashScreen'); if (S) setTimeout(() => S.hide({ fadeOutDuration: 250 }), 350); } catch (_) { } });
+
+  /* v2.21.1 : nouvelle version sur l'App Store ou Google Play. Le serveur garde le dernier numéro de build publié
+   * (table app_version). Si l'appli est plus ancienne, une petite fenêtre propose de la mettre à jour
+   * (« Plus tard » la cache pour 3 jours) ; sous le numéro minimum, la mise à jour est demandée sans « Plus tard ». */
+  const STORE = { ios: 'https://apps.apple.com/app/id6845644690', android: 'https://play.google.com/store/apps/details?id=com.eskalys.app' };
+  const LATER = 'eskalys-maj-plus-tard';
+  async function verifierMaj() {
+    try {
+      if (!APP || !APP.getInfo || typeof sb === 'undefined' || !STORE[window.ESK_PLATFORM]) return;
+      const info = await APP.getInfo(), build = parseInt(info && info.build, 10); if (!build) return;
+      const { data, error } = await sb.from('app_version').select('latest,min').eq('platform', window.ESK_PLATFORM).maybeSingle();
+      if (error || !data || !(data.latest > build)) return;
+      const force = data.min > build;
+      if (!force) { try { const t = +localStorage.getItem(LATER) || 0; if (Date.now() - t < 3 * 864e5) return; } catch (_) { } }
+      if (document.getElementById('maj-ov')) return;
+      const ov = document.createElement('div'); ov.id = 'maj-ov'; ov.className = 'maj-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+      ov.innerHTML = `<div class="maj-sh"><img src="icons/logo.svg" alt="" width="44" height="44"><h2>A new version of Eskalys is available</h2>
+        <p>${force ? "Update the app to keep using it." : "Update the app to get the latest improvements and fixes."}</p>
+        <button type="button" class="maj-ok">Update</button>${force ? '' : '<button type="button" class="maj-later">Later</button>'}</div>`;
+      document.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('on'));
+      ov.querySelector('.maj-ok').onclick = () => { if (window.eskOpen) window.eskOpen(STORE[window.ESK_PLATFORM]); else location.href = STORE[window.ESK_PLATFORM]; };
+      const later = ov.querySelector('.maj-later');
+      if (later) later.onclick = () => { try { localStorage.setItem(LATER, String(Date.now())); } catch (_) { } ov.classList.remove('on'); setTimeout(() => ov.remove(), 250); };
+    } catch (_) { /* pas de réseau ou table absente : rien à afficher */ }
+  }
+  window.addEventListener('load', () => setTimeout(verifierMaj, 4000));
+  if (APP) APP.addListener('appStateChange', st => { if (st && st.isActive) setTimeout(verifierMaj, 1500); });
 })();

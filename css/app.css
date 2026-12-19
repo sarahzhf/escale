@@ -3684,3 +3684,13 @@ html[data-theme="dark"] .ncat{background:#161616;color:#E8ECE9;border-color:#2a2
 html[data-theme="dark"] .ncat.on{background:var(--green);color:#fff}
 html[data-theme="dark"] .nskel span,html[data-theme="dark"] .nskel i{background:#262626}
 .ncats .ncat{flex:1;justify-content:center}
+/* v2.21.1 : fenêtre « nouvelle version disponible » (applis des stores) */
+.maj-ov{position:fixed;inset:0;z-index:300;background:rgba(20,22,18,.42);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .22s}
+.maj-ov.on{opacity:1}
+.maj-sh{width:100%;max-width:480px;background:#fff;border-radius:26px 26px 0 0;padding:24px 22px calc(20px + var(--sab));text-align:center;transform:translateY(30px);transition:transform .22s}
+.maj-ov.on .maj-sh{transform:none}
+.maj-sh h2{font-family:var(--serif);font-weight:500;font-size:1.3rem;margin:12px 0 8px;color:var(--ink)}
+.maj-sh p{color:var(--muted);font-size:.93rem;line-height:1.5;margin:0 0 18px}
+.maj-ok{width:100%;border:0;border-radius:30px;background:var(--green);color:#fff;font:inherit;font-weight:600;padding:15px}
+.maj-later{width:100%;border:0;background:none;color:var(--muted);font:inherit;font-weight:600;padding:14px 0 2px}
+html[data-theme="dark"] .maj-sh{background:#161616}html[data-theme="dark"] .maj-sh h2{color:#E8ECE9}

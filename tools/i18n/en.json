@@ -4707,5 +4707,9 @@
  "Général": "General",
  "Demandes": "Requests",
  "Aucune demande en attente.": "No pending requests.",
- "Tu es déconnecté·e. À bientôt !": "You're logged out. See you soon!"
+ "Tu es déconnecté·e. À bientôt !": "You're logged out. See you soon!",
+ "Une nouvelle version d'Eskalys est disponible": "A new version of Eskalys is available",
+ "Mets l'appli à jour pour continuer à l'utiliser.": "Update the app to keep using it.",
+ "Mets l'appli à jour pour profiter des dernières améliorations et corrections.": "Update the app to get the latest improvements and fixes.",
+ "Mettre à jour": "Update"
 }

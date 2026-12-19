@@ -36,7 +36,7 @@ const appleBtn = () => CFG.appleEnabled ? `<button class="gbtn apple" data-auth=
 /* ---------- écrans d'accès ---------- */
 function welcome() {
   const shot = (n, alt) => `<figure class="lp-ph"><img src="icons/landing/${n}.webp" alt="${alt}" loading="lazy" decoding="async" width="270" height="585"></figure>`;
-  const cta = `<div class="lp-cta"><button class="gbtn primary" data-auth="signup">Commencer gratuitement</button><button class="gbtn" data-auth="login">J'ai déjà un compte</button>${(googleBtn() || appleBtn()).replace('<div class="gor"><span>ou</span></div>', '')}</div>`;
+  const cta = `<div class="lp-cta"><button class="gbtn primary" data-auth="signup">Créer un compte</button><button class="gbtn" data-auth="login">J'ai déjà un compte</button>${(googleBtn() || appleBtn()).replace('<div class="gor"><span>ou</span></div>', '')}</div>`;
   const feat = (n, k, t, d, alt) => `<section class="lp-f ${k}"><div class="lp-tx"><h2>${t}</h2><p>${d}</p></div>${shot(n, alt)}</section>`;
   showGate(`<div class="lp">
     <section class="lp-hero"><h1>Tes voyages,<br>ton histoire.</h1><p>Le carnet de voyage qui garde tes souvenirs, tes photos et ton budget au même endroit, de la préparation au retour. Privé par défaut, à partager avec tes amis si tu veux.</p>${cta}${shot('home', "L'accueil d'Eskalys avec tes voyages")}</section>
